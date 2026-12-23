@@ -769,7 +769,9 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
             stage_from: dict | None = None, checkpoint_every: int | None = None,
             save_hist: bool = False, lr_milestones=None, fourier: dict | None = None,
             solver: str = "rayleigh", boundary_points: int = 600,
-            n_modes: int | None = None, init_seed_offset: int = 0, traction_weight: float = 1.0) -> dict:
+            n_modes: int | None = None, init_seed_offset: int = 0, traction_weight: float = 1.0,
+            sector: str | None = None, mc_paired: bool = False, n_seeds: int | None = None,
+            record_mac_ref: bool = False) -> dict:
     """§5 본실험 — 훈련은 재표집 격자, 게이트·채점은 감사 격자.
 
     `pair_scoring`은 축퇴쌍이 있는 구조를 위한 군집 단위 정합이다(`match_clustered`). 끄면
@@ -802,7 +804,18 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
 
     E24: `solver="strong"`이면 변분형 대신 강형식 해석기(`p5_pinn.solve_p5_pinn`: 잔차 + 자유면 견인력 + 정규화 +
     직교성 벌점, 학습되는 λ)로 푼다. arm은 `("penalty",)` 하나이고 대조군·저장 망 시작은 다루지 않는다. 채점·기록은 같은
-    규칙이고, 기록에 강형식 계측(학습된 λ, 잔차·견인력의 훈련/감사 값, 직교 결함)이 붙는다. 기본값이면 커밋된 동작이다."""
+    규칙이고, 기록에 강형식 계측(학습된 λ, 잔차·견인력의 훈련/감사 값, 직교 결함)이 붙는다. 기본값이면 커밋된 동작이다.
+
+    E35: `sector`("plus"|"minus")는 학습하는 단계의 망 출력을 한 두께 방향 반사 계열로 사영하고, `mc_paired`는 몬테카를로 훈련
+    표본을 반사 쌍으로 뽑는다(`solve_p5_neural`). 둘 중 하나라도 켜면 기록마다 채점 형상의 반사 패리티 `parity`(감사 격자에서
+    b(u, Tu)/b(u, u))와 참조 파일의 모드 전부와의 질량 MAC `mac_ref`·그 최댓값 모드 `best_ref_mode`가 붙는다(채점은 앞 n_modes개
+    그대로). `n_seeds`는 시드 수다(기본 None = 20). 저장 망 시작에서 저장된 시드보다 적으면 앞 시드들만
+    쓴다 — 초기화는 시드 순서대로 만들므로 앞 시드들의 초기 망과 표본은 20시드 실행과 같다. 셋 다 기본값이면 커밋된 동작이다.
+
+    E36: `stage_from`에 `sector`("plus"|"minus")가 있으면 저장 단계를 그 계열로 사영한 망으로 되살리고, `paired`가 참이면
+    저장 단계가 쌍 표본으로 학습했다는 뜻이다(`solve_p5_neural(stored_paired=)`) — 한 계열의 순차 풀이를 한 단계씩 잇는 실행이다.
+    `record_mac_ref`는 계열·쌍 표본이 없는 실행에도 기록에 `parity`·`mac_ref`·`best_ref_mode`를 붙인다(일반 순차 풀이의 대조군을
+    같은 판독으로 읽기 위해). 기본값이면 커밋된 동작이다."""
     import math
 
     import numpy as np
@@ -823,12 +836,14 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
     # 돌리려는 호출이 조용히 네 조건을 돈다(E12에서 실제로 그랬다). `None`만 기본값이다.
     arms = GRID_ARMS_A if arms is None else tuple(arms)
     # `iters`는 E2 예산 대조가 바꾸는 **유일한** 값이다(사전규정 E2). 기본값은 본실험.
-    n_seeds, snap = GRID_SEEDS_A, 25
+    n_seeds_given = n_seeds is not None
+    n_seeds, snap = (GRID_SEEDS_A if n_seeds is None else int(n_seeds)), 25
     n_modes_given = n_modes is not None
     n_modes = GRID_MODES if n_modes is None else int(n_modes)
     iters = GRID_ITERS if iters is None else int(iters)
     if quick:
-        n_seeds, iters, width, depth, snap = 2, 20, 16, 2, 2
+        # E35: 명시한 시드 수는 quick에서도 둔다(저장 시드보다 적게 도는 경로를 시험이 밟게 한다).
+        n_seeds, iters, width, depth, snap = (n_seeds if n_seeds_given else 2), 20, 16, 2, 2
         # 명시한 모드 수는 quick에서도 둔다 — 단계 1만 푸는 실행(E28a)을 시험이 그대로 밟게 한다.
         n_modes = n_modes if n_modes_given else 2
 
@@ -837,9 +852,14 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
     # E3은 격자족을 올리므로 감사 격자도 함께 올라간다(사전규정 E3, v2 §2.2의 1.5배 규칙).
     audit = AUDIT_GRID if audit_grid is None else tuple(int(v) for v in audit_grid)
     check = V2_CHECK_GRID if check_grid is None else tuple(int(v) for v in check_grid)
-    shapes_ref = _reference_shapes(n_modes, audit, geometry, bc,
+    # E35 — 계열·쌍 표본 실행은 참조 파일의 모드 전부와의 MAC도 기록한다(단계가 선 모드가 채점 범위 밖이어도 읽히게).
+    # 채점은 앞 n_modes개 형상 그대로다. 기본 실행은 커밋된 호출 그대로다.
+    e35_extra = sector is not None or bool(mc_paired) or bool(record_mac_ref)
+    shapes_all = _reference_shapes(max(n_modes, max(int(k_) for k_ in ref)) if e35_extra else n_modes,
+                                   audit, geometry, bc,
                                    start_vector="ones" if pair_scoring else None,
                                    level=ref_level)
+    shapes_ref = shapes_all[:n_modes]
     clusters = (clusters_from_gaps([ref[m]["lam_star"] for m in range(1, n_modes + 1)])
                 if pair_scoring else [(m,) for m in range(1, n_modes + 1)])
     rows, recs, diag = [], [], []
@@ -864,10 +884,25 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
             first = len(stage_from["mixed"]) + 1
         else:
             from .p5_exploit import load_ensembles
+            # E35 — 저장된 시드 수(망 파일)보다 적게 돌리면 앞 시드들만 쓴다. 같으면 커밋된 경로 그대로다.
+            with np.load(stage_from["npz"]) as _z:
+                _pre = f"{stage_from['arm']}_{stage_from['cond']}_m1_"
+                n_saved = int(_z[next(k_ for k_ in _z.files if k_.startswith(_pre))].shape[0])
+            if n_seeds > n_saved:
+                raise ValueError(f"저장된 시드 {n_saved}개보다 많이 돌릴 수 없다: n_seeds={n_seeds}")
+            # E36 — 저장 단계가 계열 망이면 같은 계열·거울 기준(망이 보는 좌표의 h)으로 되살린다.
+            st_sector = stage_from.get("sector")
+            _g = p5n.P5_GEOMETRY if geometry is None else geometry
+            st_zm = (None if st_sector is None else
+                     float(_g["h"]) / (float(p5n.input_scale(_g)[2]) if normalize_input else 1.0))
             stored_ens = load_ensembles(
                 stage_from["npz"], stage_from["arm"], stage_from["cond"],
-                n_modes=int(stage_from["n_stored"]), n_seeds=n_seeds, width=int(stage_from["width"]),
-                depth=int(stage_from["depth"]), device=_dev)
+                n_modes=int(stage_from["n_stored"]), n_seeds=n_saved, width=int(stage_from["width"]),
+                depth=int(stage_from["depth"]), device=_dev, sector=st_sector, zmirror=st_zm)
+            if n_seeds < n_saved:
+                for e_ in stored_ens:
+                    e_.params = {k_: v_[:n_seeds].contiguous() for k_, v_ in e_.params.items()}
+                    e_.n_seeds = n_seeds
             first = int(stage_from["n_stored"]) + 1
 
     part_rows, part_recs = [], []        # 곁가지 누적 — arm을 가로질러 산다
@@ -927,8 +962,13 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
                           [int(v) for v in stage_from["iters"]]
                           if isinstance(stage_from["iters"], (list, tuple)) else int(stage_from["iters"])),
                 on_checkpoint=ckpt, checkpoint_every=checkpoint_every,
-                lr_milestones=lr_milestones, fourier=fourier, init_seed_offset=init_seed_offset)
+                lr_milestones=lr_milestones, fourier=fourier, init_seed_offset=init_seed_offset,
+                sector=sector, mc_paired=bool(mc_paired) and resample is not None,
+                stored_paired=(bool(stage_from.get("paired", False)) if stage_from is not None
+                               and "mixed" not in stage_from else False))
         w = out["w"]
+        # E35 — 채점 형상의 반사 패리티(감사 격자는 두께 방향으로 대칭이므로 거울점이 격자점이다)
+        mirror = _audit_mirror_perm(audit, geometry) if e35_extra else None
         for m in range(first, n_modes + 1):
             target = ref[m]["lam_star"]
             cnt = {k: 0 for k in OUTCOMES_V2}
@@ -979,6 +1019,8 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
                              **({"storage": out["storage"],
                                  "batch_offdiag": float(out["batch_offdiag"][s, m - 1])}
                                 if out.get("batch_offdiag") is not None else {}),
+                             **(_e35_record_extra(phi, w, mirror, shapes_all, sector, mc_paired)
+                                if mirror is not None else {}),
                              # E24 강형식 계측 — 변분형 기록에는 없다
                              **({key: float(out[key][s, m - 1]) for key in
                                  ("lam_param", "res_train", "res_audit", "bc_train", "bc_audit",
@@ -1069,6 +1111,13 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
         "lr_milestones": None if lr_milestones is None else [int(v) for v in lr_milestones],
         "fourier": None if fourier is None else dict(fourier),
         "solver": solver,
+        **({"sector": sector, "mc_paired": bool(mc_paired),
+            "sector_note": "the trained stage's network output is projected on one mid-thickness reflection "
+                           "sector, N_s(x) = [N(x) + s S N(Rx)]/2 (R: z -> h - z, S = diag(1, 1, -1)); stored "
+                           "stages keep their own networks; 'parity' in the records is b(u, Tu)/b(u, u) of the "
+                           "scored shape on the audit grid"}
+           if (sector is not None or mc_paired) else {}),
+        **({"record_mac_ref": True} if record_mac_ref else {}),
         **({"boundary_points": int(boundary_points),
             "strong_form": {k_: out[k_] for k_ in ("weights", "eigenvalue", "loss_term_names")}}
            if solver == "strong" else {}),
@@ -1079,7 +1128,8 @@ def grid_v2(outdir=None, tau: float | None = None, arms=None, width: int = 128,
         "audit_grid": list(audit), "check_quadrature_grid": list(check),
         "family_axes": None if family_axes is None
         else [list(a) for a in family_axes],
-        "train_grid": (f"uniform Monte Carlo, {mc_points} points, redrawn every "
+        "train_grid": (f"uniform Monte Carlo, {mc_points} points"
+                       f"{' in mid-thickness mirror pairs' if mc_paired else ''}, redrawn every "
                        f"{mc_resample_every} iterations" if mc_points else
                        f"resampled Gauss family, redrawn every {gauss_every} iterations"),
         "resample_every": None if mc_points else gauss_every,
@@ -1484,7 +1534,7 @@ def e21c_run(outdir=None, device=None) -> dict:
 # 착취의 자리(p5_exploit, 89f10a3)는 모서리 블록이 아니라 팔의 훈련 격자 절점 사이였고, 매 반복 재추첨(E21b)에서는
 # 격자족 어느 격자에도 절점이 없는 공통 빈틈으로 옮겨 갔다. 절점을 고정하지 않는 구적으로 바꾼다 — E21b와
 # 재추첨 주기(매 반복)는 같고 점 배치만 균등 몬테카를로다(상자의 e15b와 같은 조작, 표 11에서 60/60).
-# 점 수는 E21 격자족의 평균(45개, 1,268.9점)이다. 2026-10-09 사용자 결정(모서리 블록 세분 대신).
+# 점 수는 E21 격자족의 평균(45개, 1,268.9점)이다. 모서리 블록 세분 대신 고른 조건이다(2026-10-09).
 E21D_TAG = "e21lb_exact_mc1"
 E21D_MC_POINTS = 1269
 
@@ -2254,7 +2304,7 @@ def e28_pinn_run(outdir=None, device=None) -> dict:
     return grid_v2(outdir=d, device=device, tau=tau, **e28_pinn_settings())
 
 # ── E29 (사전규정 2026-10-30-p5-e29-prespecification.md) ───────────────────────────
-# CMAME 요건(2026-10-30) §2.2 "한 단계 더". 순서 검사는 뒤 단계가 건너뛴 모드를 찾아야 울리므로 마지막 단계(6)를 볼 수
+# 한 단계 더(2026-10-30). 순서 검사는 뒤 단계가 건너뛴 모드를 찾아야 울리므로 마지막 단계(6)를 볼 수
 # 없었다. 첫 통과가 저장한 모드 1–6에서 단계 7만 그 첫 통과의 설정으로 푼다(n_modes = 7, 원래 20,000회 일정, 저장 단계가
 # 뽑았을 표본만큼 난수를 넘김 — 7모드 첫 통과의 단계 7과 같은 계산). 단계 7은 보고하지 않는다. 단계 7의 출력은 저장
 # 스팬 S_6 ⊇ S_5에 직교하므로 단계 6의 재풀이 경쟁자다. L-브래킷(E21d 원좌표 MC, 단계 6이 20시드 모두 모드 8)과 근축퇴
@@ -2288,7 +2338,7 @@ def e29_run(structure: str, outdir=None, device=None) -> dict:
     return grid_v2(outdir=d, device=device, tau=tau, **kw)
 
 # ── E30 (사전규정 2026-10-30-p5-e30-prespecification.md) — 단계적 배분 ─────────────────────────────────
-# CMAME 요건(2026-10-30) §2.1의 대안(2.1′, 사용자 선택 A). 시드마다 참조 없이:
+# 시드마다 참조 없이(2026-10-30):
 #   1회차 — 단계 1–6을 원좌표 첫 통과 설정(first)과 정규화 좌표(norm) 두 경로로 풀어 E27 규칙으로 고르고, 단계 7을 first로
 #           더 푼다(보고하지 않는다, 단계 6의 경쟁자).
 #   계획  — 단계 1–7 사슬의 순서 검사가 울린 가장 이른 단계 j*(1–6)를 시드마다 정한다(`p5_stats.e30_order_flags`).
@@ -2511,7 +2561,7 @@ def e30_plan_run(s: str, outdir=None) -> dict:
 
 # ── E31 (사전규정 2026-11-03-p5-e31-prespecification.md) — 정책을 고정한 보류 평가, 같은 예산 대조(B3) ─────────────────
 # E30의 단계적 배분(4916ba6의 경로·선택 규칙·순서 검사·두 회차, 위의 `e30_*`)을 그대로 두고, 개발에 쓰지 않은 두 기하에서 돌린다
-# (검토 R §10.3의 평가 집합, 사용자 결정 2026-11-03): 양단 고정 상자 h/L = 0.07(요건 §2.3(a)의 축, 개발 값 0.04)과 L-브래킷
+# (2026-11-03에 정한 평가 집합): 양단 고정 상자 h/L = 0.07(개발 값 0.04)과 L-브래킷
 # 팔 길이 a = 0.4(개발 값 0.5). 첫 통과 설정은 그 계열의 개발 첫 통과(양단 고정 E26b, L-브래킷 E21d)이고 기하·참조·태그만
 # 바뀐다. L-브래킷만 둘이 더 바뀐다.
 #   MC 점 수 — E21d 규칙(E21 격자족 45개의 평균 점수)을 a = 0.4에 적용한 1,210(1,210.07)이다.
@@ -3024,7 +3074,7 @@ def e31q_run(mode: int, outdir=None, device=None) -> dict:
 
 
 # ── E32 (사전규정 2026-11-09-p5-e32-prespecification.md) ─────────────────────────────────────────────────────────────
-# 대수 층 보강(CMAME r6.1 독립 논리 검토 §2.3). 원고 6.2절 — 저장 관행(Rowan 외 [2]: 저장할 때 감사 격자에서 직교화하고 쓸 때
+# 대수 층 보강. 저장 관행(Rowan 외 [2]: 저장할 때 감사 격자에서 직교화하고 쓸 때
 # 자기 계수로 뺀다, 식 (3))의 직교성은 매 반복 다시 뽑는 표본 위에서 남지 않는다 — 은 기준 구조에서만 쟀다.
 # (a) T-브래킷: 원좌표 첫 통과(E26d — 정확 사영·원시 저장·매 반복 균등 MC 1,651점)와 같은 설정·같은 시드·같은 표본 순서에서
 #     사영 규칙과 저장 규약만 저장 관행으로 바꾼다. 단계 1·2는 저장 함수가 하나 이하라 두 규칙이 같다.
@@ -3057,6 +3107,56 @@ def e32_run(cond: str, outdir=None, device=None) -> dict:
     d = manifest.ensure_outdir(outdir, default=manifest.P5_OUTDIR)
     k = e32_settings(cond)
     p = os.path.join(d, E32_TAU[cond])
+    if not os.path.exists(p):
+        raise FileNotFoundError(f"{p}가 없다 — 그 구조의 τ 보정이 먼저다")
+    ref = k.get("ref_name", "p5_reference")
+    if not os.path.exists(os.path.join(d, f"{ref}.csv")):
+        raise FileNotFoundError(f"{ref}.csv가 없다 — 참조 계산이 먼저다")
+    tau = float(json.load(open(p, encoding="utf-8"))["tau"])
+    return grid_v2(outdir=d, device=device, tau=tau, **k)
+
+
+# ── E33 (사전규정 2026-11-23-p5-e33-prespecification.md) ─────────────────────────────────────────────────────────────
+# 대수 층의 전향 시험. 두께 블록 (ii)와 두 층 블록 (vii)의 원좌표 첫 통과(E26b — 정확 사영·원시 저장·
+# 매 반복 균등 MC 1,134점)와 같은 설정·같은 시드·같은 표본 순서에서 사영 규칙과 저장 규약만 저장 관행으로 바꾼다(E32-T와 같은
+# 짝). 실행 전에 첫 통과의 망으로 ζ₀(`p5_exploit.e33_zeta0`)와 드리프트(`p5_exploit.e33_drift_pre`)를 재어 예측을 커밋한다.
+# 정보량 조항(사전규정 §3.3)이 걸리면 한 구조에서 B를 줄인 짝(정확 사영·저장 관행)을 더한다 — `B`를 주면 그 B의 실행이다.
+E33_PRESPEC = "docs/paper4-p5/2026-11-23-p5-e33-prespecification.md"
+E33_STRUCTURES = ("thick", "bilayer")
+E33_TAG_STEM = {"thick": "e33_thick", "bilayer": "e33_bi"}
+E33_RULES = ("storage", "exact")
+
+
+def e33_tag(structure: str, rule: str = "storage", B: int | None = None) -> str:
+    if structure not in E33_STRUCTURES or rule not in E33_RULES:
+        raise ValueError(f"E33 구조는 {E33_STRUCTURES}, 규칙은 {E33_RULES} 중 하나여야 합니다: {structure!r}, {rule!r}")
+    stem = f"{E33_TAG_STEM[structure]}_{'orth' if rule == 'storage' else 'exact'}_mc"
+    return stem if B is None else f"{stem}_b{int(B)}"
+
+
+def e33_settings(structure: str, rule: str = "storage", B: int | None = None) -> dict:
+    """E33 실행 하나의 `grid_v2` 인자. 기본은 그 구조의 첫 통과(E26b)에서 사영 규칙·저장 규약·드리프트 계측만 바꾼 저장 관행이다.
+    `B`를 주면 표본 크기만 바꾼 짝(정확 사영은 E15-b처럼 원시 저장, 드리프트 계측은 원시 출력의 비대각)이고, B 없는 정확 사영은
+    첫 통과 그 자체라 새로 돌리지 않는다."""
+    tag = e33_tag(structure, rule, B)
+    if rule == "exact" and B is None:
+        raise ValueError("B 없는 정확 사영은 첫 통과(E26b) 그 자체다 — 다시 돌리지 않는다")
+    k = {**e26_settings(structure), "tag": tag, "batch_diag": True}
+    if B is not None:
+        k["mc_points"] = int(B)
+    if rule == "storage":
+        k.update(arms=("diagonal",), storage="orthogonalized")
+    else:
+        k.update(arms=("exact",), storage="raw")
+    return k
+
+
+def e33_run(structure: str, rule: str = "storage", B: int | None = None, outdir=None, device=None) -> dict:
+    """E33 실행 하나. τ는 그 구조의 보정 파일에서 읽고(보조 분류용), τ 파일과 참조가 출력 폴더에 없으면 거부한다."""
+    import json
+    d = manifest.ensure_outdir(outdir, default=manifest.P5_OUTDIR)
+    k = e33_settings(structure, rule, B)
+    p = os.path.join(d, E26_TAU[structure])
     if not os.path.exists(p):
         raise FileNotFoundError(f"{p}가 없다 — 그 구조의 τ 보정이 먼저다")
     ref = k.get("ref_name", "p5_reference")
@@ -3120,3 +3220,281 @@ def e3_verdict(correct_4_6: int, n: int = 60, outdir=None) -> dict:
             "wilson": mt.wilson(correct_4_6, n), "reference": base,
             "inside_control": in_ctl, "inside_resampled": in_res,
             "reading": reading}
+
+
+# ── E35 두께 중앙면 반사 계열(사전규정 2026-12-06-p5-e35-prespecification.md) ─────────────────────
+# 두 L-브래킷의 단계 6 실패(첫 통과 20/20 오선택)를 반사 계열로 다시 읽은 판독(2026-12-06): 목표 모드 6은 면외(minus) 계열이고
+# 첫 통과가 고른 모드(개발 형상 8, 보류 형상 7)는 면내(plus) 계열이다 — FEM 패리티가 정확히 ±1이고, 저장 단계 1–5의 정확 사영
+# 출력은 |p| ≥ 0.9998, 단계 6 출력은 20시드 모두 plus다. 같은 저장 단계 1–5(첫 통과의 망)에서 단계 6만 다시 푼다.
+#   m  — 학습하는 망을 minus 계열로 사영, 첫 통과와 같은 독립 표본(B·난수열·초기화가 첫 통과의 짝)
+#   p  — plus 계열로 사영, 같은 표본(기준 없는 두 계열 비교의 다른 쪽)
+#   mq — minus 계열 + 반사 쌍 표본(B는 짝수로 올림)
+#   q  — 사영 없이 반사 쌍 표본만(표본 효과의 대조)
+E35_STRUCTURES = ("lb05", "lb04")
+E35_STAGE = 6
+E35_CONDS = {"m": ("minus", False), "p": ("plus", False), "mq": ("minus", True), "q": (None, True)}
+E35_SOURCE = {"lb05": {"npz": "p5_params_e21lb_exact_mc1.npz", "tag": "e21lb_exact_mc1"},
+              "lb04": {"npz": "p5_params_e31_lb04_fp.npz", "tag": "e31_lb04_fp"}}
+E35_TAU = {"lb05": f"manifest_p5_tau_{E21_TAU_TAG}.json", "lb04": E31_TAU["lb04"]}
+E35_CHECKPOINT_EVERY = 2000
+
+
+def _audit_mirror_perm(audit, geometry) -> np.ndarray:
+    """감사 격자 점마다 그 거울점(z → h − z)의 번호. 격자가 두께 방향으로 대칭이 아니면 거부한다."""
+    from ..neural import p5_neural as p5n
+    from ..problems.p5_block import P5_GEOMETRY
+    g = P5_GEOMETRY if geometry is None else geometry
+    pts, _ = p5n.quadrature(tuple(int(v) for v in audit), "cpu", g)
+    P = pts.numpy()
+    key = lambda A: [tuple(r) for r in np.round(A / 1e-10).astype(np.int64)]  # noqa: E731
+    idx = {k: i for i, k in enumerate(key(P))}
+    M = P.copy()
+    M[:, 2] = float(g["h"]) - M[:, 2]
+    try:
+        return np.array([idx[k] for k in key(M)])
+    except KeyError:
+        raise ValueError(f"감사 격자 {tuple(audit)}가 두께 방향으로 대칭이 아니다") from None
+
+
+def _e35_record_extra(phi, w, mirror, shapes_all, sector, mc_paired) -> dict:
+    """E35 기록에 붙는 양 — 계열·쌍 표본 설정, 출력의 반사 패리티, 참조 모드 전부와의 질량 MAC과 그 최댓값 모드."""
+    macs = [float(_mass_mac(phi, R, w)) for R in shapes_all]
+    return {"sector": sector, "mc_paired": bool(mc_paired), "parity": reflection_parity(phi, w, mirror),
+            "mac_ref": macs, "best_ref_mode": int(np.nanargmax(macs)) + 1}
+
+
+def reflection_parity(phi, w, perm) -> float:
+    """p = b(u, T u)/b(u, u), (T u)(x) = S u(R x), S = diag(1, 1, −1) — 감사 격자의 변위 3성분 (3, n_q)와 거울점 번호로."""
+    phi = np.asarray(phi, dtype=float)
+    w = np.asarray(w, dtype=float)
+    Tu = phi[:, perm] * np.array([1.0, 1.0, -1.0])[:, None]
+    return float(np.sum(w * np.sum(phi * Tu, axis=0)) / np.sum(w * np.sum(phi * phi, axis=0)))
+
+
+def e35_tag(structure: str, cond: str, n_seeds: int | None = None) -> str:
+    """시드 수를 줄인 실행(파일럿)은 `_n{시드 수}`를 붙인다 — 20시드 본실행과 산출이 섞이지 않게."""
+    if structure not in E35_STRUCTURES or cond not in E35_CONDS:
+        raise ValueError(f"E35 구조는 {E35_STRUCTURES}, 조건은 {sorted(E35_CONDS)} 중 하나다: {structure!r}, {cond!r}")
+    return f"e35_{structure}_s{E35_STAGE}_{cond}" + ("" if n_seeds is None else f"_n{int(n_seeds)}")
+
+
+def e35_settings(structure: str, cond: str, n_seeds: int | None = None, data_dir: str | None = None) -> dict:
+    """E35 실행 하나의 `grid_v2` 인자 — 그 구조의 첫 통과 설정에 저장 단계 1–5(첫 통과의 망)와 조건만 얹는다."""
+    tag = e35_tag(structure, cond, n_seeds)
+    base = e21d_settings() if structure == "lb05" else e31_settings("lb04")
+    sector, paired = E35_CONDS[cond]
+    B = int(base["mc_points"])
+    if paired and B % 2:
+        B += 1                                    # 쌍 표본은 짝수 — 개발 형상 1,269 → 1,270
+    src = E35_SOURCE[structure]
+    d = manifest.P5_OUTDIR if data_dir is None else data_dir
+    return {**base, "tag": tag, "n_modes": E35_STAGE, "mc_points": B, "sector": sector, "mc_paired": paired,
+            "n_seeds": n_seeds, "save_hist": True, "checkpoint_every": E35_CHECKPOINT_EVERY,
+            "stage_from": {"npz": os.path.join(d, src["npz"]), "tag": src["tag"], "arm": "exact", "cond": "mc",
+                           "n_stored": E35_STAGE - 1, "width": 128, "depth": 5, "iters": GRID_ITERS}}
+
+
+def e35_run(structure: str, cond: str, n_seeds: int | None = None, outdir=None, device=None) -> dict:
+    """E35 실행 하나. τ(보조 분류)·참조·저장 단계의 망 파일이 출력 폴더에 있어야 한다."""
+    d = manifest.ensure_outdir(outdir, default=manifest.P5_OUTDIR)
+    tau = _tau_of(d, E35_TAU[structure])
+    kw = e35_settings(structure, cond, n_seeds=n_seeds, data_dir=d)
+    if not os.path.exists(kw["stage_from"]["npz"]):
+        raise FileNotFoundError(f"{kw['stage_from']['npz']}가 없다 — 첫 통과의 망이 먼저다")
+    if E35_STAGE not in _reference(d, kw["ref_name"]):
+        raise ValueError(f"{kw['ref_name']}에 모드 {E35_STAGE}의 참조가 없다")
+    return grid_v2(outdir=d, device=device, tau=tau, **kw)
+
+
+# ── E36 (사전규정 docs/paper4-p5/2026-12-07-p5-e36-prespecification.md) — 반사 계열의 경계(frontier)를 단계 1부터 ─────────
+# 두 반사 계열의 순차 풀이를 따로 잇는다: 학습하는 단계는 계열 망(E35 `sector`), 훈련 표본은 반사 쌍(`mc_paired`), 저장 단계는
+# 같은 계열의 앞 단계뿐이다(쌍 표본에서 다른 계열과의 교차항은 반올림 수준이라, 같은 계열 저장 단계로의 정확 사영이 곧 전 저장
+# 공간으로의 정확 사영이다). 한 단계가 실행 하나이고(`stage_from`의 `sector`·`paired`로 앞 단계들을 되살린다), 어느 계열을 한
+# 단계 더 풀지는 참조를 읽지 않는 규칙(`p5_stats.e36_next`)이 감사 Λ로 정한다. 대조군은 같은 형상의 일반 순차 풀이(단계 1–7)다.
+# 새 형상 셋은 FEM 계열 탐색(runs/e36/fem_sweep, 신경망 자료 없음)에서 개발 형상 둘의 실패와 같은 꼴 — 모드 6이 면외(minus)이고
+# 그 위 가장 낮은 면내(plus) 모드가 25% 안 — 인 L-bracket 전부다(a는 0.05 간격, h ∈ {0.08, 0.10, 0.12}, 개발 형상 제외).
+# MC 점 수는 E21d 규칙(E21 격자족 45개 평균 점수), 감사 격자는 E31 lb04와 같은 인증 탐색((24 + 6j, 12, 12) 가운데 가장 작은 통과
+# 격자), 사다리는 감사 격자의 4/3·2·8/3배다(runs/e36/prep/grids*.json).
+E36_PRESPEC = "docs/paper4-p5/2026-12-07-p5-e36-prespecification.md"
+E36_M = 6
+E36_NEW = {"lb045": (0.45, 0.10), "lb055h12": (0.55, 0.12), "lb060h12": (0.60, 0.12)}
+E36_STRUCTURES = ("lb05", "lb04") + tuple(E36_NEW)
+E36_GEOMETRY = {s: {**E21_GEOMETRY, "a": a, "h": h} for s, (a, h) in E36_NEW.items()}
+E36_MC_POINTS = {"lb045": 1249, "lb055h12": 1318, "lb060h12": 1347}
+E36_AUDIT_GRID = {"lb045": (36, 12, 12), "lb055h12": (36, 12, 12), "lb060h12": (36, 12, 12)}
+E36_REF = {"lb05": E21_REF, "lb04": E31_REF["lb04"], **{s: f"p5_reference_e36_{s}" for s in E36_NEW}}
+E36_SEEDS = {"lb05": None, "lb04": None, **{s: 10 for s in E36_NEW}}      # None = 20시드
+E36_PS_MODES = E36_M + 1
+E36_MAX_DEPTH = E36_M
+E36_TAU = f"manifest_p5_tau_{E21_TAU_TAG}.json"
+E36_SECTORS = ("minus", "plus")
+E36_LETTER = {"minus": "m", "plus": "p"}
+
+
+def e36_base(structure: str) -> dict:
+    """그 형상의 첫 통과 설정(`grid_v2` 인자). 개발 형상은 E21d·E31 lb04 그대로, 새 형상은 같은 규칙으로 고른 점 수·격자다."""
+    if structure == "lb05":
+        return e21d_settings()
+    if structure == "lb04":
+        return e31_settings("lb04")
+    if structure not in E36_NEW:
+        raise ValueError(f"E36 형상은 {E36_STRUCTURES} 중 하나다: {structure!r}")
+    import math
+    a = tuple(E36_AUDIT_GRID[structure])
+    lad = [tuple(int(math.ceil(v * f)) for v in a) for f in (4 / 3, 2, 8 / 3)]
+    return {**e21d_settings(), "geometry": dict(E36_GEOMETRY[structure]), "ref_name": E36_REF[structure],
+            "mc_points": E36_MC_POINTS[structure], "audit_grid": a, "check_grid": lad[0], "check_grids": lad,
+            "save_hist": True}
+
+
+def e36_tag(structure: str, sector: str, stage: int) -> str:
+    if structure not in E36_STRUCTURES or sector not in E36_SECTORS:
+        raise ValueError(f"E36 형상은 {E36_STRUCTURES}, 계열은 {E36_SECTORS} 중 하나다: {structure!r}, {sector!r}")
+    return f"e36_{structure}_{E36_LETTER[sector]}{int(stage)}"
+
+
+def e36_ps_tag(structure: str) -> str:
+    if structure not in E36_NEW:
+        raise ValueError(f"일반 순차 대조군은 새 형상 {tuple(E36_NEW)}에서만 돈다(개발 형상은 첫 통과·단계 7 기록이 있다)")
+    return f"e36_{structure}_ps"
+
+
+def e36_settings(structure: str, sector: str, stage: int, data_dir: str | None = None) -> dict:
+    """계열 순차 풀이의 단계 하나. 단계 1은 처음부터, 그 뒤는 앞 실행의 망(같은 계열 단계 1..k−1)을 저장 단계로 두고 단계 k만 푼다."""
+    stage = int(stage)
+    if not 1 <= stage <= E36_MAX_DEPTH:
+        raise ValueError(f"계열 단계는 1..{E36_MAX_DEPTH}다: {stage}")
+    base = e36_base(structure)
+    B = int(base["mc_points"])
+    B += B % 2                                     # 쌍 표본은 짝수(E35와 같은 규칙)
+    d = manifest.P5_OUTDIR if data_dir is None else data_dir
+    kw = {**base, "tag": e36_tag(structure, sector, stage), "n_modes": stage, "mc_points": B, "sector": sector,
+          "mc_paired": True, "n_seeds": E36_SEEDS[structure], "save_hist": True}
+    if stage > 1:
+        prev = e36_tag(structure, sector, stage - 1)
+        kw["stage_from"] = {"npz": os.path.join(d, f"p5_params_{prev}.npz"), "tag": prev, "arm": "exact",
+                            "cond": "mc", "n_stored": stage - 1, "width": 128, "depth": 5, "iters": GRID_ITERS,
+                            "sector": sector, "paired": True}
+    return kw
+
+
+def e36_ps_settings(structure: str) -> dict:
+    """새 형상의 일반 순차 풀이(단계 1–7, 첫 통과 설정 그대로). 기록에 계열 판독(`parity`·`mac_ref`)을 붙인다."""
+    return {**e36_base(structure), "tag": e36_ps_tag(structure), "n_modes": E36_PS_MODES,
+            "n_seeds": E36_SEEDS[structure], "record_mac_ref": True, "save_hist": True}
+
+
+def _e36_inputs(d: str, kw: dict) -> float:
+    tau = _tau_of(d, E36_TAU)
+    if "stage_from" in kw and not os.path.exists(kw["stage_from"]["npz"]):
+        raise FileNotFoundError(f"{kw['stage_from']['npz']}가 없다 — 같은 계열의 앞 단계가 먼저다")
+    ref = _reference(d, kw["ref_name"])
+    if max(int(k_) for k_ in ref) < E36_PS_MODES:
+        raise ValueError(f"{kw['ref_name']}에 모드 1–{E36_PS_MODES}의 참조가 없다")
+    return tau
+
+
+def e36_run(structure: str, sector: str, stage: int, outdir=None, device=None) -> dict:
+    """E36 계열 단계 하나. τ(보조 분류)·참조·앞 단계의 망 파일이 출력 폴더에 있어야 한다."""
+    d = manifest.ensure_outdir(outdir, default=manifest.P5_OUTDIR)
+    kw = e36_settings(structure, sector, stage, data_dir=d)
+    return grid_v2(outdir=d, device=device, tau=_e36_inputs(d, kw), **kw)
+
+
+def e36_ps_run(structure: str, outdir=None, device=None) -> dict:
+    """E36 대조군(새 형상의 일반 순차 풀이, 단계 1–7)."""
+    d = manifest.ensure_outdir(outdir, default=manifest.P5_OUTDIR)
+    kw = e36_ps_settings(structure)
+    return grid_v2(outdir=d, device=device, tau=_e36_inputs(d, kw), **kw)
+
+
+def e36_reference(structure: str, outdir=None) -> dict:
+    """새 형상의 참조(모드 1–10) — E31 lb04와 같은 사다리·규칙, 형상 인증은 그 형상의 감사 격자에서."""
+    from . import run_p5
+    if structure not in E36_NEW:
+        raise ValueError(f"E36 새 형상은 {tuple(E36_NEW)} 중 하나다: {structure!r}")
+    return run_p5.structure_reference(f"e36_{structure}", dict(E36_GEOMETRY[structure]), faces="x0",
+                                      ladder=run_p5.L_LADDER, n_modes=E31_REF_MODES,
+                                      cert_grid=E36_AUDIT_GRID[structure], outdir=outdir)
+
+
+# ── E38 (사전규정 docs/paper4-p5/2026-12-11-p5-e38-prespecification.md) — 계열 경계의 독립점 B/2 → B0 ───────────────────
+# E36의 반사 쌍 표본 B점은 균등점 B/2개와 그 거울점이다. 한 계열의 장에서는 같은 계열 내적의 피적분함수가 반사에 짝이라, 쌍 B의
+# 훈련 몫은 독립점 B/2개의 추정량이다(E38 Phase 0: 같은 난수에서 쌍 2B의 앞 B점 = 독립 B점, 몫·기울기 상대차 ≤ 6e-15). E38은
+# E36 계열 단계 설정에서 쌍 표본 점 수만 2 × B0(B0 = 첫 통과의 독립점 수)으로 올려, SF의 앞 자리 e_λ 초과가 훈련 표본의
+# 독립점 수 때문인지를 시험한다. 계열 단계 1의 초기 망과 표본열은 첫 통과 단계 1과 같다. 사다리는 처음부터 점 묶음으로 잰다
+# (E35b 장비 정지 뒤의 조치를 설정에 넣는다 — 점마다 독립이라 값이 같다).
+E38_PRESPEC = "docs/paper4-p5/2026-12-11-p5-e38-prespecification.md"
+E38_STRUCTURES = ("lb04", "lb05", "lb055h12")
+E38_LADDER_CHUNK = 50_000
+
+
+def e38_tag(structure: str, sector: str, stage: int) -> str:
+    if structure not in E38_STRUCTURES or sector not in E36_SECTORS:
+        raise ValueError(f"E38 형상은 {E38_STRUCTURES}, 계열은 {E36_SECTORS} 중 하나다: {structure!r}, {sector!r}")
+    return f"e38_{structure}_{E36_LETTER[sector]}{int(stage)}"
+
+
+def e38_settings(structure: str, sector: str, stage: int, data_dir: str | None = None) -> dict:
+    """E36 계열 단계 하나의 설정에서 태그, 쌍 표본 점 수(2 × B0), 앞 단계(같은 E38 사슬), 사다리 묶음만 바꾼다."""
+    tag = e38_tag(structure, sector, stage)
+    kw = {**e36_settings(structure, sector, stage, data_dir=data_dir), "tag": tag,
+          "mc_points": 2 * int(e36_base(structure)["mc_points"]), "ladder_chunk": E38_LADDER_CHUNK}
+    if "stage_from" in kw:
+        prev = e38_tag(structure, sector, int(stage) - 1)
+        d = manifest.P5_OUTDIR if data_dir is None else data_dir
+        kw["stage_from"] = {**kw["stage_from"], "tag": prev, "npz": os.path.join(d, f"p5_params_{prev}.npz")}
+    return kw
+
+
+def e38_run(structure: str, sector: str, stage: int, outdir=None, device=None) -> dict:
+    """E38 계열 단계 하나. τ(보조 분류)·참조·같은 E38 사슬의 앞 단계 망 파일이 출력 폴더에 있어야 한다."""
+    d = manifest.ensure_outdir(outdir, default=manifest.P5_OUTDIR)
+    kw = e38_settings(structure, sector, stage, data_dir=d)
+    return grid_v2(outdir=d, device=device, tau=_e36_inputs(d, kw), **kw)
+
+
+# ── E39 (사전규정 docs/paper4-p5/2026-12-16-p5-e39-prespecification.md) — 계열 경계 앞 자리의 남은 e_λ ───────────────────
+# E38 사후 판독 B(2026-12-16): m1에서 틀린 시드는 학습 전 감사 몫이 가장 큰 멤버였고 학습 끝에도 내려가는 중이었다. 자리 3(m2)의
+# 실패는 m2 초기 망의 나쁜 출발(저장 m1과 겹쳐 사영 뒤 남는 질량이 작다)과 m1 오차의 전파가 겹쳐 있다. E39는 E38 계열 단계 설정에서
+# 한 가지씩만 바꾼다. ext: m1을 40,000회(감소 시점을 E38 StepLR이 감소한 6,666·13,332·19,998회에 못 박아 앞 20,000회가 E38 m1과
+# 같은 경로이고, 뒤 20,000회는 마지막 학습률). reinit: m1의 초기화 난수만(+3900). prop: m2의 저장 m1만 ext의 망(앞 단계가 넘기는
+# 난수는 E38과 같은 20,000회분이라 m2의 초기 망·표본열이 E38 m2와 같다).
+E39_PRESPEC = "docs/paper4-p5/2026-12-16-p5-e39-prespecification.md"
+E39_STRUCTURES = ("lb04", "lb05")
+E39_ARMS = ("ext", "reinit", "prop")
+E39_ARM_TAG = {"ext": "m1ext", "reinit": "m1reinit", "prop": "m2prop"}
+E39_EXT_ITERS = 2 * GRID_ITERS
+E39_EXT_MILESTONES = (GRID_ITERS // 3, 2 * (GRID_ITERS // 3), 3 * (GRID_ITERS // 3))     # 6,666, 13,332, 19,998
+E39_REINIT_OFFSET = 3900
+E39_TARGET_SEEDS = (12, 18)
+
+
+def e39_tag(structure: str, arm: str) -> str:
+    if structure not in E39_STRUCTURES or arm not in E39_ARMS:
+        raise ValueError(f"E39 형상은 {E39_STRUCTURES}, 조건은 {E39_ARMS} 중 하나다: {structure!r}, {arm!r}")
+    return f"e39_{structure}_{E39_ARM_TAG[arm]}"
+
+
+def e39_settings(structure: str, arm: str, data_dir: str | None = None) -> dict:
+    """E38 minus 계열 단계 1(ext·reinit) 또는 2(prop)의 설정에서 한 가지만 바꾼다."""
+    tag = e39_tag(structure, arm)
+    if arm == "prop":
+        kw = {**e38_settings(structure, "minus", 2, data_dir=data_dir), "tag": tag}
+        src = e39_tag(structure, "ext")
+        d = manifest.P5_OUTDIR if data_dir is None else data_dir
+        kw["stage_from"] = {**kw["stage_from"], "tag": src, "npz": os.path.join(d, f"p5_params_{src}.npz")}
+        return kw
+    kw = {**e38_settings(structure, "minus", 1, data_dir=data_dir), "tag": tag}
+    if arm == "ext":
+        kw.update({"iters": E39_EXT_ITERS, "lr_milestones": list(E39_EXT_MILESTONES)})
+    else:
+        kw["init_seed_offset"] = E39_REINIT_OFFSET
+    return kw
+
+
+def e39_run(structure: str, arm: str, outdir=None, device=None) -> dict:
+    """E39 실행 하나. τ(보조 분류)·참조가 있어야 하고, prop은 같은 형상 ext의 망 파일이 출력 폴더에 있어야 한다."""
+    d = manifest.ensure_outdir(outdir, default=manifest.P5_OUTDIR)
+    kw = e39_settings(structure, arm, data_dir=d)
+    return grid_v2(outdir=d, device=device, tau=_e36_inputs(d, kw), **kw)

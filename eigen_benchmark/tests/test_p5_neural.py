@@ -1100,3 +1100,273 @@ def test_a_traction_weight_of_one_is_the_committed_strong_form_loss():
     assert not np.array_equal(a["lam_param"], c["lam_param"])
     assert c["weights"]["traction"] == 10.0 and a["weights"]["traction"] == 1.0
     assert "traction weight 10" in c["disclosure"]["formulation"]
+
+
+# ── E35 — 두께 중앙면 반사 계열(2026-12-06) ─────────────────────────────────────────────
+
+def _mirror_perm(pts, h):
+    """대칭 점 집합에서 각 점의 거울점 번호."""
+    P = np.asarray(pts)
+    key = lambda A: [tuple(r) for r in np.round(A / 1e-10).astype(np.int64)]
+    idx = {k: i for i, k in enumerate(key(P))}
+    M = P.copy()
+    M[:, 2] = h - M[:, 2]
+    return np.array([idx[k] for k in key(M)])
+
+
+@pytest.mark.parametrize("sector,normalize", [("plus", False), ("minus", False), ("minus", True)])
+def test_a_sector_network_has_the_exact_parity_of_its_sector(sector, normalize):
+    """E35 — N_s(R x) = s S N_s(x)이고 12성분 상태도 s·REFLECT_STATE_SIGN만큼 부호가 바뀐다(하드 BC 인자 x는 z에 무관)."""
+    g = G_LB
+    scale = torch.tensor(p5n.input_scale(g)) if normalize else None
+    zm = float(g["h"]) / (float(scale[2]) if normalize else 1.0)
+    ens = p5n.EnsembleVecMLP3D(2, 8, 2, seed=3, device="cpu", sector=sector, zmirror=zm)
+    gen = torch.Generator().manual_seed(0)
+    pts = torch.rand(17, 3, generator=gen, dtype=torch.float64) * torch.tensor([1.0, 0.7, 0.1])
+    S = p5n.state_batch(ens, pts, scale, None, g)
+    Sm = p5n.state_batch(ens, p5n.mirror_points(pts, g), scale, None, g)
+    sgn = p5n.SECTOR_SIGN[sector] * torch.tensor(p5n.REFLECT_STATE_SIGN)
+    np.testing.assert_allclose(Sm.detach().numpy(), (sgn[None, :, None] * S).detach().numpy(), rtol=0, atol=1e-13)
+
+
+def test_a_sector_network_is_the_projected_plain_network_with_the_same_initialization():
+    """E35 — 같은 시드의 반사 계열 망은 파라미터가 일반 망과 같고, 출력은 그 망의 P± 사영이다."""
+    g = G_LB
+    plain = p5n.EnsembleVecMLP3D(2, 8, 2, seed=5, device="cpu")
+    sec = p5n.EnsembleVecMLP3D(2, 8, 2, seed=5, device="cpu", sector="minus", zmirror=g["h"])
+    for k in plain.params:
+        assert torch.equal(plain.params[k], sec.params[k])
+    pts = torch.tensor([[0.3, 0.1, 0.02], [0.9, 0.5, 0.07]], dtype=torch.float64)
+    u = p5n.state_batch(plain, pts, None, None, g)[:, :3]
+    um = p5n.state_batch(plain, p5n.mirror_points(pts, g), None, None, g)[:, :3]
+    us = p5n.state_batch(sec, pts, None, None, g)[:, :3]
+    S = torch.tensor([1.0, 1.0, -1.0])[None, :, None]
+    np.testing.assert_allclose(us.detach().numpy(), (0.5 * (u - S * um)).detach().numpy(), rtol=0, atol=1e-15)
+    assert sec.disclosure()["reflection_sector"] == "minus" and "reflection_sector" not in plain.disclosure()
+
+
+def test_sector_networks_refuse_bad_settings():
+    with pytest.raises(ValueError):
+        p5n.EnsembleVecMLP3D(2, 8, 2, device="cpu", sector="even", zmirror=0.1)
+    with pytest.raises(ValueError):                      # 반사 기준이 없다
+        p5n.EnsembleVecMLP3D(2, 8, 2, device="cpu", sector="plus")
+    with pytest.raises(ValueError):                      # Fourier 특징 망과 함께 쓰지 않는다
+        p5n.EnsembleVecMLP3D(2, 8, 2, device="cpu", sector="plus", zmirror=0.1,
+                             fourier={"features": 4, "sigma": 1.0, "seed": 0})
+    kw = dict(n_modes=1, **TINY)
+    with pytest.raises(ValueError):                      # 두 층 구조는 반사에 대칭이 아니다
+        p5n.solve_p5_neural(sector="minus", geometry={"kind": "bilayer", "L": 1.0, "b": 0.2, "h": 0.1,
+                                                      "E": 1.0, "E_top": 0.1, "rho": 1.0, "nu": 0.29}, **kw)
+    with pytest.raises(ValueError):                      # 쌍 표본은 몬테카를로 구적에만 있다
+        p5n.solve_p5_neural(mc_paired=True, **kw)
+
+
+@pytest.mark.parametrize("g", [G_LB, p5.P5_GEOMETRY])
+def test_paired_monte_carlo_is_mirror_symmetric_and_cancels_cross_sector_products(g):
+    """E35 — [X; R X], 가중 V/n. 반사 계열이 다른 두 장의 질량·에너지 교차항이 쌍 표본에서는 반올림 수준이고,
+    같은 점 수의 독립 표본에서는 그렇지 않다."""
+    rng = np.random.default_rng(0)
+    pts, w = p5n.mc_quadrature(400, rng, "cpu", g, paired=True)
+    np.testing.assert_array_equal(pts[200:].numpy(), p5n.mirror_points(pts[:200], g).numpy())
+    vol = float(w.sum())
+    np.testing.assert_allclose(w.numpy(), vol / 400, rtol=1e-15)
+    a = p5n.EnsembleVecMLP3D(1, 8, 2, seed=1, device="cpu", sector="plus", zmirror=g["h"])
+    b = p5n.EnsembleVecMLP3D(1, 8, 2, seed=2, device="cpu", sector="minus", zmirror=g["h"])
+
+    def cross(P, W):
+        A = p5n.state_batch(a, P, None, None, g)[0].detach()
+        B = p5n.state_batch(b, P, None, None, g)[0].detach()
+        mass = float(p5n._mass_ip(A, B, W) / torch.sqrt(p5n._mass_ip(A, A, W) * p5n._mass_ip(B, B, W)))
+        en = float(p5n.energy_ip(A, B, W, g["nu"]) / torch.sqrt(p5n.energy_ip(A, A, W, g["nu"])
+                                                               * p5n.energy_ip(B, B, W, g["nu"])))
+        return abs(mass), abs(en)
+    assert max(cross(pts, w)) < 1e-13
+    ind, wi = p5n.mc_quadrature(400, np.random.default_rng(0), "cpu", g)
+    assert max(cross(ind, wi)) > 1e-6
+    with pytest.raises(ValueError):
+        p5n.mc_quadrature(401, rng, "cpu", g, paired=True)
+
+
+def test_paired_monte_carlo_refuses_the_two_layer_block():
+    g = {"kind": "bilayer", "L": 1.0, "b": 0.2, "h": 0.1, "E": 1.0, "E_top": 0.1, "rho": 1.0, "nu": 0.29}
+    with pytest.raises(ValueError):
+        p5n.mc_quadrature(10, np.random.default_rng(0), "cpu", g, paired=True)
+
+
+def test_unpaired_monte_carlo_is_the_committed_draw():
+    """E35의 인자를 기본값으로 두면 표본이 커밋된 추첨과 비트 단위로 같다."""
+    a = p5n.mc_quadrature(50, np.random.default_rng(7), "cpu", G_LB)
+    b = p5n.mc_quadrature(50, np.random.default_rng(7), "cpu", G_LB, paired=False)
+    assert torch.equal(a[0], b[0]) and torch.equal(a[1], b[1])
+
+
+@pytest.mark.parametrize("paired", [False, True])
+def test_a_sector_stage_after_plain_stored_modes_returns_a_field_of_its_own_parity(paired):
+    """E35 — 저장 단계(일반 망) 뒤 단계 하나를 반사 계열 minus로 푼다. 감사 격자(두께 방향 대칭)에서 저장되는 원시 출력의
+    패리티가 정확히 −1이고, 정확 사영된 채점 형상도 저장 모드의 계열 혼입만큼만 벗어난다."""
+    base = dict(n_seeds=2, iters=6, width=8, depth=2, device="cpu", geometry=G_LB, audit_grid=(6, 4, 3),
+                snapshot_every=2, projection="exact", mc_points=40, resample_every=1)
+    seq = p5n.solve_p5_neural(n_modes=1, **base, return_params=True)
+    out = p5n.solve_p5_neural(n_modes=2, **base, stored=_stored(seq, 1, 8, 2), stored_iters=6,
+                              sector="minus", mc_paired=paired)
+    np.testing.assert_array_equal(out["lam"][:, 0], seq["lam"][:, 0])
+    pa, wa = p5n.quadrature((6, 4, 3), "cpu", G_LB)
+    perm = _mirror_perm(pa, G_LB["h"])
+    S = np.asarray(out["stored"][1])                       # (s, 12, n_q)
+    sgn = -np.asarray(p5n.REFLECT_STATE_SIGN)
+    np.testing.assert_allclose(S[:, :, perm], sgn[None, :, None] * S, rtol=0, atol=1e-12)
+    assert out["sector"] == "minus" and out["mc_paired"] is paired
+    assert out["disclosure"]["reflection_sector"] == "minus"
+    assert np.all(np.isfinite(out["lam"]))
+
+
+def test_the_paired_fast_path_is_the_sector_network_state():
+    """E35 — 쌍 표본 [X; R X]에서 ½[S(x) + s σ⊙S(R x)](S는 같은 파라미터의 일반 망 상태)가 계열 망의 상태와 같다."""
+    g = G_LB
+    rng = np.random.default_rng(3)
+    pts, _ = p5n.mc_quadrature(64, rng, "cpu", g, paired=True)
+    for sector in ("plus", "minus"):
+        sec = p5n.EnsembleVecMLP3D(2, 8, 2, seed=4, device="cpu", sector=sector, zmirror=g["h"])
+        plain = p5n.EnsembleVecMLP3D(2, 8, 2, seed=4, device="cpu")
+        S = p5n.state_batch(sec, pts, None, None, g).detach()
+        S0 = p5n.state_batch(plain, pts, None, None, g).detach()
+        perm = torch.cat([torch.arange(32, 64), torch.arange(0, 32)])
+        sig = p5n.SECTOR_SIGN[sector] * torch.tensor(p5n.REFLECT_STATE_SIGN)[None, :, None]
+        np.testing.assert_allclose(S.numpy(), (0.5 * (S0 + sig * S0[:, :, perm])).numpy(), rtol=0, atol=1e-14)
+
+
+def test_a_paired_sector_solve_matches_the_slow_path(monkeypatch):
+    """E35 — 빠른 경로를 끈 풀이와 결과가 반올림 수준에서 같다(저장 단계 뒤의 계열 단계)."""
+    base = dict(n_seeds=2, iters=6, width=8, depth=2, device="cpu", geometry=G_LB, audit_grid=(6, 4, 3),
+                snapshot_every=2, projection="exact", mc_points=40, resample_every=1)
+    seq = p5n.solve_p5_neural(n_modes=1, **base, return_params=True)
+    kw = dict(n_modes=2, **base, stored_iters=6, sector="plus", mc_paired=True)
+    fast = p5n.solve_p5_neural(stored=_stored(seq, 1, 8, 2), **kw)
+    monkeypatch.setattr(p5n, "PAIRED_FAST", False)
+    slow = p5n.solve_p5_neural(stored=_stored(seq, 1, 8, 2), **kw)
+    for key in ("lam", "lam_train"):
+        np.testing.assert_allclose(fast[key], slow[key], rtol=1e-10, atol=0)
+    np.testing.assert_allclose(fast["shapes"][1], slow["shapes"][1], rtol=0, atol=1e-10)
+
+
+# ── E36 — 반사 계열의 순차 풀이를 한 단계씩 잇는다(2026-12-07) ───────────────────────────────────
+
+def _stored_sector(out, n, width, depth, sector, zmirror, n_seeds=2):
+    """계열 순차 풀이가 돌려준 망 파라미터로 앞 n개 단계의 계열 망 앙상블을 되살린다."""
+    ens = []
+    for m in range(n):
+        e = p5n.EnsembleVecMLP3D(n_seeds, width, depth, seed=0, device="cpu", sector=sector, zmirror=zmirror)
+        for k_, v in out["params"][m].items():
+            e.params[k_] = torch.as_tensor(v)
+        ens.append(e)
+    return ens
+
+
+E36_BASE = dict(n_seeds=2, iters=6, width=8, depth=2, device="cpu", geometry=G_LB, audit_grid=(6, 4, 3),
+                snapshot_every=2, projection="exact", mc_points=40, resample_every=1)
+
+
+@pytest.mark.parametrize("sector", ["plus", "minus"])
+def test_a_sector_sequence_continued_stage_by_stage_is_the_one_call_sequence(sector):
+    """E36 — 계열 순차 풀이(쌍 표본)를 단계 2까지 푼 망을 저장 단계로 두고 단계 3만 이어 풀면, 단계 1–3을 한 번에 푼 실행과
+    같다: 저장 단계가 뽑았을 쌍 표본만큼 난수를 넘기고(`stored_paired`), 초기화 난수는 단계 번호를 따른다."""
+    kw = dict(**E36_BASE, sector=sector, mc_paired=True)
+    one = p5n.solve_p5_neural(n_modes=3, **kw)
+    two = p5n.solve_p5_neural(n_modes=2, **kw, return_params=True)
+    cont = p5n.solve_p5_neural(n_modes=3, **kw, stored=_stored_sector(two, 2, 8, 2, sector, G_LB["h"]),
+                               stored_iters=6, stored_paired=True)
+    np.testing.assert_allclose(cont["lam"], one["lam"], rtol=1e-12, atol=0)
+    np.testing.assert_allclose(cont["lam_train"][:, 2], one["lam_train"][:, 2], rtol=1e-12, atol=0)
+    np.testing.assert_allclose(cont["shapes"][2], one["shapes"][2], rtol=0, atol=1e-12)
+    assert cont["stored_paired"] is True and one["stored_paired"] is False
+    # 쌍이 아닌 추첨으로 난수를 넘기면 다른 표본열이다
+    other = p5n.solve_p5_neural(n_modes=3, **kw, stored=_stored_sector(two, 2, 8, 2, sector, G_LB["h"]),
+                                stored_iters=6)
+    assert not np.allclose(other["lam"][:, 2], one["lam"][:, 2], rtol=1e-9, atol=0)
+
+
+def _count_sector_calls_on_training_points(monkeypatch, n_train):
+    """계열 망(`_SectorVecMLP3D`)을 훈련 표본 크기의 점에서 직접 계산한 횟수를 센다."""
+    calls = {"n": 0}
+    real = p5n._state_one
+
+    def counting(p, base, points, *a, **k):
+        if isinstance(base, p5n._SectorVecMLP3D) and int(points.shape[0]) == n_train:
+            calls["n"] += 1
+        return real(p, base, points, *a, **k)
+    monkeypatch.setattr(p5n, "_state_one", counting)
+    return calls
+
+
+def test_stored_sector_stages_use_the_paired_fast_path_and_match_the_slow_path(monkeypatch):
+    """E36 — 쌍 표본에서 저장된 계열 망의 훈련 표본 상태를 빠른 경로(일반 망 한 번 + 순서 바꿈)로 만든다: 빠른 경로에서는 계열
+    망을 훈련 표본에서 직접 계산하는 것이 저장 단계마다 한 번(그 단계의 훈련 표본 Λ)뿐이고, 반복마다의 저장 스팬 재평가에는
+    없다. 빠른 경로를 끈 풀이와 결과가 반올림 수준에서 같다."""
+    kw = dict(**E36_BASE, sector="minus", mc_paired=True)
+    two = p5n.solve_p5_neural(n_modes=2, **kw, return_params=True)
+    calls = _count_sector_calls_on_training_points(monkeypatch, 40)
+    fast = p5n.solve_p5_neural(n_modes=3, **kw, stored=_stored_sector(two, 2, 8, 2, "minus", G_LB["h"]),
+                               stored_iters=6, stored_paired=True)
+    assert calls["n"] == 2
+    monkeypatch.setattr(p5n, "PAIRED_FAST", False)
+    calls["n"] = 0
+    slow = p5n.solve_p5_neural(n_modes=3, **kw, stored=_stored_sector(two, 2, 8, 2, "minus", G_LB["h"]),
+                               stored_iters=6, stored_paired=True)
+    assert calls["n"] >= 2 + 6 * 2
+    for key in ("lam", "lam_train"):
+        np.testing.assert_allclose(fast[key], slow[key], rtol=1e-10, atol=0)
+    np.testing.assert_allclose(fast["shapes"][2], slow["shapes"][2], rtol=0, atol=1e-10)
+
+
+def test_the_stored_fast_path_is_skipped_when_the_mirror_reference_differs(monkeypatch):
+    """E36 — 저장된 계열 망의 거울 기준이 이 실행의 것과 다르면(좌표 축척이 다르면) 그 망을 그대로 계산한다."""
+    kw = dict(**E36_BASE, sector="minus", mc_paired=True)
+    two = p5n.solve_p5_neural(n_modes=2, **kw, return_params=True)
+    calls = _count_sector_calls_on_training_points(monkeypatch, 40)
+    a = p5n.solve_p5_neural(n_modes=3, **kw, stored=_stored_sector(two, 2, 8, 2, "minus", 0.5 * G_LB["h"]),
+                            stored_iters=6, stored_paired=True)
+    assert calls["n"] > 0
+    monkeypatch.setattr(p5n, "PAIRED_FAST", False)
+    b = p5n.solve_p5_neural(n_modes=3, **kw, stored=_stored_sector(two, 2, 8, 2, "minus", 0.5 * G_LB["h"]),
+                            stored_iters=6, stored_paired=True)
+    np.testing.assert_allclose(a["lam"], b["lam"], rtol=1e-10, atol=0)
+
+
+def test_stored_paired_needs_stored_stages_and_monte_carlo():
+    with pytest.raises(ValueError):
+        p5n.solve_p5_neural(n_modes=2, **E36_BASE, stored_paired=True)
+    seq = p5n.solve_p5_neural(n_modes=1, **{**E36_BASE, "mc_points": None, "resample_every": None},
+                              return_params=True)
+    with pytest.raises(ValueError):
+        p5n.solve_p5_neural(n_modes=2, **{**E36_BASE, "mc_points": None, "resample_every": None},
+                            stored=_stored(seq, 1, 8, 2), stored_iters=6, stored_paired=True)
+
+
+# ── E38 — 쌍 표본의 독립점 수(2026-12-11) ──────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("sector", ["plus", "minus"])
+def test_a_paired_draw_of_2b_points_is_the_independent_draw_of_b_points_for_sector_fields(sector):
+    """E38 — 같은 난수에서 쌍 표본 2B점의 앞 B점은 독립 표본 B점과 비트 단위로 같다. 한 계열의 장에서는 같은 계열 내적의
+    피적분함수가 반사에 짝이라, 쌍 2B(가중 V/2B)의 훈련 몫·기울기가 독립 B(가중 V/B)와 반올림 수준에서 같다(저장 단계 하나에
+    정확 사영한 뒤에도). 그래서 E36의 쌍 B는 독립점 B/2개의 추정량이고, E38의 쌍 2B0은 첫 통과의 독립 B0과 같은 추정량이다."""
+    g, B = G_LB, 60
+    X, wX = p5n.mc_quadrature(B, np.random.default_rng(5), "cpu", g)
+    P, wP = p5n.mc_quadrature(2 * B, np.random.default_rng(5), "cpu", g, paired=True)
+    assert torch.equal(P[:B], X) and torch.equal(P[B:], p5n.mirror_points(X, g))
+    trn = p5n.EnsembleVecMLP3D(2, 8, 2, seed=11, device="cpu", sector=sector, zmirror=g["h"])
+    sto = p5n.EnsembleVecMLP3D(2, 8, 2, seed=12, device="cpu", sector=sector, zmirror=g["h"])
+    proj = p5n.PROJECTIONS["exact"]
+
+    def rq_and_grad(pts, w, stored):
+        S = p5n.state_batch(trn, pts, None, None, g)
+        if stored:
+            Q = p5n.state_batch(sto, pts, None, None, g).detach()
+            S = torch.stack([proj(S[s_], Q[s_][None], w) for s_ in range(S.shape[0])])
+        r = torch.stack([p5n.rq_from_state(S[s_], w, g["nu"], g["E"], g["rho"]) for s_ in range(S.shape[0])])
+        gr = torch.autograd.grad(r.sum(), list(trn.params.values()))
+        return r.detach().numpy(), torch.cat([x.reshape(-1) for x in gr]).numpy()
+    for stored in (False, True):
+        r1, g1 = rq_and_grad(X, wX, stored)
+        r2, g2 = rq_and_grad(P, wP, stored)
+        np.testing.assert_allclose(r2, r1, rtol=1e-12, atol=0)
+        np.testing.assert_allclose(g2, g1, rtol=0, atol=1e-12 * float(np.abs(g1).max()))

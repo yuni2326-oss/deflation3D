@@ -62,20 +62,37 @@ def _val(rec, key: str) -> float:
 
 # ---------------------------------------------------------------- 1. 감사–최상단 거리
 
+# 원고가 보고하지 않는 arm — 원시 저장 출력에 대각 뺄셈을 쓴 arm과 그 재직교 변형(E2·E8a·E11·E13·E14·E16sq·E18·E21lb·
+# E22bi·E25tb의 대각 arm, v1·v2의 대각 arm). 2026-11-23부터 집계에서 뺀다. 저장 관행(감사 격자 직교화 저장 +
+# 대각 뺄셈, arm 이름에 "orthogonalized storage")은 원고가 보고하므로 남는다.
+UNREPORTED_ARMS = ("p5_neural_3d[diagonal projection]", "p5_neural_3d[reorth diagonal projection]")
+# 원고(2.2절, Note S4)의 수는 뒤의 계열·공동 부분공간 실험을 뺀 모집단이다. 이 태그로 시작하는 기록은 세지 않는다.
+LATER_RUNS = ("e35_", "e36_", "e37_", "e38_", "e39_")
+
+
+def reported(rec) -> bool:
+    return rec.get("arm") not in UNREPORTED_ARMS
+
+
 def audit_distance(d: str = DATA_DIR) -> dict:
-    """사다리가 있는 모든 기록(부분 파일 제외)에서 안정 셀의 d_audit 분포. 강형식(pinn)은 따로 센다. 채점을 최상단 값으로
+    """사다리가 있는 기록(부분 파일 제외)에서 안정 셀의 d_audit 분포. 원고가 보고하지 않는 arm(`UNREPORTED_ARMS`)은 빼고
+    그 수를 따로 낸다. 뒤의 계열·공동 부분공간 실험(`LATER_RUNS`)은 세지 않는다. 강형식(pinn)은 따로 센다. 채점을 최상단 값으로
     바꿨을 때 정확이 뒤집히는 안정 셀 수도 낸다."""
     groups = {"variational": [], "strong_form": []}
+    left_out = 0
     for name in sorted(os.listdir(d)):
         if not (name.startswith("p5_neural_") and name.endswith("_records.jsonl")) or name.endswith("_partial_records.jsonl"):
             continue
         tag = name[len("p5_neural_"):-len("_records.jsonl")]
-        if not tag:                       # 태그 없는 v1 탐색 실행(사다리 없음)
+        if not tag or tag.startswith(LATER_RUNS):      # 태그 없는 v1 탐색 실행(사다리 없음)과 뒤의 실험
             continue
         for r in st.load(d, tag):
             if r.get("lam_ladder"):
+                if not reported(r):
+                    left_out += 1
+                    continue
                 groups["strong_form" if "pinn" in tag else "variational"].append(r)
-    out = {}
+    out = {"unreported_arms_left_out": {"arms": list(UNREPORTED_ARMS), "cells": int(left_out)}}
     for g, recs in groups.items():
         stab = [r for r in recs if st._stable(r)]
         da = np.array([d_audit(r) for r in stab])
@@ -513,6 +530,423 @@ def order_drops_main(d: str = DATA_DIR) -> dict:
                 "later ladder-stable stages i of the same seed, the quantity that the order check compares with t; "
                 "not judgments"}))
     return {"rows": len(rows), "output": OUT_DROPS}
+
+
+# ---------------------------------------------------------------- 7. 재현성(r9.10 메모 C62, r9.11 재점검, 2026-12-22)
+# 본문 2.3절과 보충 Note S6·표 S21의 수다. 사후 집계이고 판정이 아니다. 두 갈래를 나누어 센다.
+#
+# (가) 같은 실행을 다시 띄운 것(`reruns`) — 학습 설정과 저장 함수, 프로세스 안의 순서가 같다. 고유값이 비트까지 같다. 순서만 다르면 반올림
+#     수준의 차이가 학습에서 커진다: 초기 구성은 정확 판정까지 많이 바뀐다(`order_change`).
+# (나) 재표본 구성을 다른 꼴로 되풀이한 것(`repeat_differences`) — 단계적 배분 1회차의 원좌표 경로는 재표본 구성과 초기 망·표본·
+#     설정이 같지만, 여섯 단계를 한 프로세스에서 이어 풀지 않고 단계마다 저장된 망에서 따로 풀었고, 앙상블의 다른 시드가 다른 저장
+#     단계를 쥘 수 있었다. 비트까지 같지는 않다. 앞 단계를 모두 이 경로에서 고른 시드만 견준다. 노드가 원 실행과 다른 단계도 있다.
+#     허용 폭 1.5 × 10⁻²는 자료를 본 뒤 정한 서술용 경계다.
+#
+# 노드 자체는 값을 바꾸지 않는다: (가)의 단일 단계 20개와, 사영·저장 규칙만 다른 실행이 두 노드에서 돈 단계 1(`stage1_on_both_nodes`).
+REPEAT_TOL = 1.5e-2
+REPEAT_PATH = "first"
+OUT_REPEAT = "p5_posthoc_repeat.json"
+# manifest에는 노드 이름 대신 커널 판이 있다. dgx01은 2026-09-12 19:19 KST 정전 뒤 재부팅에서 1021 → 1026으로 올라갔고 dgx02는 줄곧
+# 1021이다(두 노드의 재부팅 기록). 그 뒤의 실행만 커널로 노드를 가린다(E28·E30·E31 스케줄러 로그의 노드 이름과 96개 작업에서 모두 맞음).
+NODE_OF_KERNEL = {"6.17.0-1026-nvidia": "dgx01", "6.17.0-1021-nvidia": "dgx02"}
+KERNEL_NAMES_NODE_FROM = "2026-09-12T10:19"
+
+
+def _run_manifest(d: str, tag: str) -> dict:
+    with open(os.path.join(d, f"manifest_p5_neural_{tag}.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _node(m: dict, arm: str | None = None, cond: str | None = None) -> str:
+    """실행이 돈 노드. arm을 두 노드에 나눈 실행(본실험 v2)은 manifest의 `nodes`에 arm/조건별로 적혀 있다. 그 밖에는 커널로 읽고,
+    두 노드의 커널이 같던 때의 실행은 거부한다."""
+    if m.get("nodes") and arm:
+        return next(n for n, arms in m["nodes"].items() if f"{arm}/{cond}" in arms)
+    if m.get("nodes") or m["timestamp_utc"] < KERNEL_NAMES_NODE_FROM:
+        raise ValueError(f"커널로 노드를 가릴 수 없는 실행이다: {m.get('tag')}, {m['timestamp_utc'][:16]}")
+    return NODE_OF_KERNEL[m["platform"].split()[1]]
+
+
+def repeat_rows(name: str, original: dict, repeat: dict, choice: dict, stages=range(2, 7), same_node: dict | None = None) -> list:
+    """original: {시드: {단계: 기록}}(재표본 구성), repeat: {단계: {시드: 기록}}(1회차 원좌표 경로), choice: {단계: {시드: 고른
+    경로}}, same_node: {단계: 원 실행과 같은 노드인가}. 단계 k는 1..k−1에서 모두 원좌표 경로를 고른 시드만 견준다. `rel`은 원래
+    감사 Λ에 대한 상대 차, `others_changed`는 그 실행에서 앞 단계 하나라도 다른 경로에서 온 시드의 수다."""
+    rows = []
+    for k in stages:
+        kept = [s_ for s_ in sorted(repeat[k]) if all(choice[j][s_] == REPEAT_PATH for j in range(1, k))]
+        for s_ in kept:
+            r, o = repeat[k][s_], original[s_][k]
+            rows.append({"structure": name, "stage": int(k), "seed": int(s_), "Lam_original": float(o["Lam"]),
+                         "Lam_repeat": float(r["Lam"]), "rel": abs(r["Lam"] - o["Lam"]) / abs(o["Lam"]),
+                         "accurate_original": bool(st.accurate(o)), "accurate_repeat": bool(st.accurate(r)),
+                         "same_node": None if same_node is None else bool(same_node[k]),
+                         "others_changed": len(repeat[k]) - len(kept)})
+    return rows
+
+
+def repeat_counts(rows: list, tol: float = REPEAT_TOL) -> dict:
+    """견준 칸, `tol` 안의 칸과 그 최댓값, 벗어난 칸(목록)과 그 가운데 정확·부정확이 바뀐 칸, 두 실행의 정확 칸 수, 원 실행과 같은
+    노드·다른 노드로 나눈 수."""
+    inside = [r for r in rows if r["rel"] <= tol]
+    out = sorted((r for r in rows if r["rel"] > tol), key=lambda r: (r["structure"], r["stage"], r["seed"]))
+
+    def part(flag):
+        q = [r for r in rows if r["same_node"] is flag]
+        return {"compared": len(q), "beyond": sum(r["rel"] > tol for r in q), "largest": max((r["rel"] for r in q), default=0.0)}
+    return {"compared": len(rows), "within": len(inside), "largest_within": max((r["rel"] for r in inside), default=0.0),
+            "beyond": len(out), "exceptions": out,
+            "beyond_reclassified": sum(r["accurate_original"] != r["accurate_repeat"] for r in out),
+            "within_reclassified": sum(r["accurate_original"] != r["accurate_repeat"] for r in inside),
+            "accurate_original": sum(r["accurate_original"] for r in rows),
+            "accurate_repeat": sum(r["accurate_repeat"] for r in rows),
+            "same_node": part(True), "other_node": part(False)}
+
+
+def _repeat_runs(rows: list) -> list:
+    """되풀이한 실행(구조·단계)마다 견준 칸, 비트까지 같은 칸, 최대 상대 차, 노드, 저장 함수가 달라진 다른 시드의 수."""
+    by = {}
+    for r in rows:
+        by.setdefault((r["structure"], r["stage"]), []).append(r)
+    return [{"structure": s_, "stage": k, "compared": len(q), "bitwise": sum(r["rel"] == 0.0 for r in q),
+             "largest": max(r["rel"] for r in q), "same_node": q[0]["same_node"], "others_changed": q[0]["others_changed"]}
+            for (s_, k), q in by.items()]
+
+
+def repeat_differences(d: str = DATA_DIR, tol: float = REPEAT_TOL) -> dict:
+    """양단 고정 블록(cc)·근축퇴 단면(nr)·보류 블록(cc07)·보류 L-브래킷(lb04)에서 재표본 구성과 1회차 원좌표 경로의 단계 2–6."""
+    from . import run_p5_neural as run
+    base = {"cc": FIRST["(iii)"], "nr": FIRST["(v)"], **{s: run.E31_FP_TAGS[s] for s in ("cc07", "lb04")}}
+    rows = []
+    for s, tag in base.items():
+        with open(os.path.join(d, run.e30_selection_name(s, 1)), encoding="utf-8") as f:
+            stages = json.load(f)["stages"]
+        choice = {int(k): {int(a): p_ for a, p_ in v["choice"].items()} for k, v in stages.items()}
+        tags = {k: run.e30_tag(s, 1, k, REPEAT_PATH) for k in range(2, 7)}
+        again = {k: {int(r["seed"]): r for r in _load(d, t) if int(r["mode"]) == k} for k, t in tags.items()}
+        here = _node(_run_manifest(d, tag))
+        rows += repeat_rows(s, by_seed(_load(d, tag)), again, choice,
+                            same_node={k: _node(_run_manifest(d, t)) == here for k, t in tags.items()})
+    return {"tolerance": tol, "total": repeat_counts(rows, tol), "runs": _repeat_runs(rows),
+            "structures": {s: repeat_counts([r for r in rows if r["structure"] == s], tol) for s in base}}
+
+
+# 다시 띄운 실행 — (갈래, 원 실행, 다시 띄운 실행, arm, 조건, 단계). 단계가 None이면 여섯 단계 전체다. 학습 설정이 같은 실행 쌍을
+# manifest 264개에서 모두 찾은 것이다. 프로세스 안의 순서까지 같은 쌍은 모두 비트까지 같았고, 순서만 다른 쌍(E5)은 `order_change`에서 따로
+# 센다(2026-12-22). 중단된 첫 발행은 곁가지 기록만 있어 `p5_rerun_*_launch1_records.jsonl`로 보관한다
+# (출처 `manifest_p5_rerun_launch1.json`).
+RERUNS = (
+    ("complete", "v2", "e7_ladder_a", "diagonal", "resampled", None),
+    ("complete", "v2", "e7_ladder_a", "exact", "resampled", None),
+    ("complete", "v2", "e7_ladder_b", "qr", "resampled", None),
+    ("complete", "v2", "e7_ladder_b", "exact", "fixed_audit", None),
+    ("complete", "v2", "e6_budget_ladder", "qr", "resampled", None),
+    ("complete", "v2", "e9_gram", "diagonal", "resampled", None),
+    ("complete", "v2", "e14base", "diagonal", "resampled", None),
+    ("complete", "e13a_thick", "e14a", "diagonal", "resampled", None),
+    ("complete", "e13b_clamped2", "e14b", "diagonal", "resampled", None),
+    ("interrupted", None, "e28_cc_s1_long", "exact", "mc", 1),
+    ("interrupted", None, "e21lb_exact_norm", "exact", "resampled", 1),
+    ("single_stage", "e30_cc_r1_s3_first", "e30_cc_r2_s3_first", "exact", "mc", 3),
+    ("single_stage", "e30_cc_r1_s3_norm", "e30_cc_r2_s3_norm", "exact", "mc", 3),
+    ("single_stage", "e30_nr_r1_s5_first", "e30_nr_r2_s5_first", "exact", "mc", 5),
+    ("single_stage", "e30_nr_r1_s5_norm", "e30_nr_r2_s5_norm", "exact", "mc", 5),
+)
+RERUN_LAUNCH1 = "manifest_p5_rerun_launch1.json"
+# 사영이나 저장 규칙만 다른 실행이 두 노드에서 돈 일곱 설정(dgx01, dgx02). 단계 1은 저장 함수가 없어 그 차이와 무관하다. 노드는 실행 기록
+# 문서와 대기열 로그의 이름으로도 확인했다. `e2_qr`·`e2_diagonal`은 둘 다 dgx01이라(커널만 다르다) 넣지 않는다.
+BOTH_NODES = (("e14base", "e6_budget_ladder"), ("e15r", "e15b"), ("e33_thick_orth_mc", "e26_thick_mc"), ("e16sq_exact", "e16sq_diag"),
+              ("e18_diag", "e18_exact"), ("e22bi_exact", "e22bi_diag"), ("e26_bi_mc", "e33_bi_orth_mc"))
+_TRAIN_KEYS = ("geometry", "bc", "input_scaling", "mc_points", "mc_resample_every", "resample_every", "train_grid", "fixed_train_grid",
+               "family_axes", "lr_milestones", "fourier", "solver", "iters", "architecture", "n_seeds", "init_seed_offset",
+               "traction_weight", "sector")
+_TRAIN_DEFAULTS = {"bc": "clamped_x0", "input_scaling": "raw", "solver": "rayleigh", "init_seed_offset": 0, "traction_weight": 1.0,
+                   "storage": "raw"}
+
+
+def training_settings(m: dict, stored: bool = True) -> dict:
+    """manifest에서 학습에 관여하는 설정만 — 감사·사다리·기록 설정은 뺀다. 뒤에 생긴 열이 없는 옛 manifest는 기본값으로 읽는다.
+    `stored`이면 저장 규칙과 저장 단계의 출처(시드마다 어느 실행의 망인가)도 넣는다."""
+    keys = _TRAIN_KEYS + (("storage", "stage_from") if stored else ())
+    return {k: _TRAIN_DEFAULTS.get(k) if m.get(k) is None else m[k] for k in keys}
+
+
+def rerun_counts(first: dict, again: dict) -> dict:
+    """{(시드, 단계): 기록} 두 벌 — 칸, Λ가 비트까지 같은 칸, 분류와 짝 모드가 같은 칸, Λ의 최대 상대 차, MAC의 최대 차."""
+    if set(first) != set(again):
+        raise ValueError(f"두 실행의 칸이 다르다: {len(first)}, {len(again)}, 공통 {len(set(first) & set(again))}")
+    pairs = [(first[c], again[c]) for c in sorted(first)]
+    return {"cells": len(pairs), "bitwise": sum(a["Lam"] == b["Lam"] for a, b in pairs),
+            "same_outcome": sum((a["outcome"], a["matched_mode"]) == (b["outcome"], b["matched_mode"]) for a, b in pairs),
+            "largest": max(abs(a["Lam"] - b["Lam"]) / abs(a["Lam"]) for a, b in pairs),
+            "largest_mac": max(abs(a["mac"] - b["mac"]) for a, b in pairs)}
+
+
+def _cells(recs, stage: int | None = None) -> dict:
+    return {(int(r["seed"]), int(r["mode"])): r for r in recs if stage is None or int(r["mode"]) == stage}
+
+
+def reruns(d: str = DATA_DIR) -> dict:
+    """`RERUNS`의 쌍마다 `rerun_counts`와 두 노드. 학습 설정이 다르면 거부한다."""
+    with open(os.path.join(d, RERUN_LAUNCH1), encoding="utf-8") as f:
+        launch1 = json.load(f)["launches"]
+    rows = []
+    for kind, a, b, arm, cond, stage in RERUNS:
+        mb = _run_manifest(d, b)
+        if a is None:
+            with open(os.path.join(d, launch1[b]["file"]), encoding="utf-8") as f:
+                first = _cells(map(json.loads, f), stage)
+            node = launch1[b]["node"]
+        else:
+            ma = _run_manifest(d, a)
+            if training_settings(ma) != training_settings(mb):
+                raise ValueError(f"학습 설정이 다르다: {a}, {b}")
+            first, node = _cells(_load(d, (a, arm, cond)), stage), _node(ma, arm, cond)
+        rows.append({"kind": kind, "first": a or f"{b} (launch 1)", "again": b, "arm": arm, "condition": cond, "stage": stage,
+                     "node_first": node, "node_again": _node(mb), **rerun_counts(first, _cells(_load(d, (b, arm, cond)), stage))})
+
+    def total(q):
+        return {**{k: sum(r[k] for r in q) for k in ("cells", "bitwise", "same_outcome")},
+                "other_node": sum(r["cells"] for r in q if r["node_first"] != r["node_again"]),
+                "largest": max(r["largest"] for r in q), "largest_mac": max(r["largest_mac"] for r in q)}
+    kinds = list(dict.fromkeys(r["kind"] for r in rows))
+    return {"total": total(rows), "kinds": {k: total([r for r in rows if r["kind"] == k]) for k in kinds}, "pairs": rows}
+
+
+def stage1_on_both_nodes(d: str = DATA_DIR) -> dict:
+    """`BOTH_NODES`의 쌍마다 단계 1의 고유값이 두 노드에서 비트까지 같은 시드의 수. 노드가 같거나 단계 1의 학습 설정이 다르면 거부한다."""
+    rows = []
+    for a, b in BOTH_NODES:
+        ma, mb = _run_manifest(d, a), _run_manifest(d, b)
+        if (_node(ma), _node(mb)) != ("dgx01", "dgx02") or training_settings(ma, stored=False) != training_settings(mb, stored=False):
+            raise ValueError(f"두 노드에서 돈 같은 설정이 아니다: {a}, {b}")
+        c = rerun_counts(_cells(_load(d, a), 1), _cells(_load(d, b), 1))
+        rows.append({"dgx01": a, "dgx02": b, "cells": c["cells"], "bitwise": c["bitwise"], "largest": c["largest"]})
+    return {"settings": len(rows), "cells": sum(r["cells"] for r in rows), "bitwise": sum(r["bitwise"] for r in rows), "pairs": rows}
+
+
+def _on_rung(r: dict, i: int, lam1: float) -> dict:
+    """기록 r의 고유값을 사다리의 i번째 격자 값으로 바꾸어 다시 채점할 수 있게 한다. 형상(짝 모드·MAC)은 감사 격자의 것이다."""
+    lam = r["lam_ladder"][i]
+    bad = lam < lam1 * (1 - 1e-6)
+    out = "invalid_quadrature" if bad else "spurious" if r["outcome"] == "invalid_quadrature" else r["outcome"]
+    return {**r, "Lam": lam, "e_lam": abs(lam - r["Lam_ref"]) / r["Lam_ref"], "outcome": out}
+
+
+def order_change(d: str = DATA_DIR, tol: float = REPEAT_TOL, grid=(80, 40, 30)) -> dict:
+    """프로세스 안의 순서만 다른 두 실행 — 기준 상자 초기 구성의 정확 사영을 둘째로 학습한 E7-a(본실험과 비트까지 같음)와 따로 학습한 E5.
+    감사 격자가 달라, 두 사다리에 모두 있는 격자의 고유값으로 다시 채점해 견준다."""
+    from . import run_p5_neural as run
+    second, alone = "e7_ladder_a", "e5_train_res"
+    ms, ma = _run_manifest(d, second), _run_manifest(d, alone)
+    if training_settings(ms) != training_settings(ma):
+        raise ValueError("두 실행의 학습 설정이 다르다")
+    i = [(tuple(ms["audit_grid"]),) + tuple(run.E6_LADDER), (tuple(ma["audit_grid"]),) + tuple(run.E5_LADDER)]
+    i = [rungs.index(tuple(grid)) for rungs in i]
+    a, b = (_cells(_load(d, (t, "exact", "resampled"))) for t in (second, alone))
+    first = _cells(_load(d, (second, "diagonal", "resampled")), 1)       # 같은 프로세스의 첫째 arm
+    lam1 = a[(0, 1)]["Lam_ref"]
+    pairs = [(_on_rung(a[c], i[0], lam1), _on_rung(b[c], i[1], lam1)) for c in sorted(a)]
+    return {"second": second, "alone": alone, "grid": list(grid), "cells": len(pairs),
+            "changed": sum(st.accurate(x) != st.accurate(y) for x, y in pairs),
+            "accurate_second": sum(st.accurate(x) for x, _ in pairs), "accurate_alone": sum(st.accurate(y) for _, y in pairs),
+            "within": sum(abs(x["Lam"] - y["Lam"]) / abs(x["Lam"]) <= tol for x, y in pairs),
+            "same_training_quotient": sum(a[c]["Lam_train"] == b[c]["Lam_train"] for c in a),
+            "stage1_same_as_first_arm": sum(b[c]["Lam_train"] == first[c]["Lam_train"] for c in first),
+            "changed_by_the_common_grid": sum(st.accurate(q[c]) != st.accurate(_on_rung(q[c], j, lam1)) for q, j in ((a, i[0]), (b, i[1])) for c in q)}
+
+
+def repeat_main(d: str = DATA_DIR) -> dict:
+    from . import manifest
+    out = {"role": "post hoc (r9.10 and r9.11, 2026-12-22); not judgments. total, runs, structures: relative differences of audit eigenvalues "
+                   "between the resampled configuration and the raw-coordinate path of the first round of the staged allocation, stages 2-6, "
+                   "for the seeds whose earlier stages all came from that path. reruns: runs launched again with unchanged training settings and "
+                   "order of computation. order_change: the initial configuration on (i) with only the order within the process changed. "
+                   "stage1_on_both_nodes: stage 1 of runs that differ only in the projection or the storage rule, one on each node",
+           **repeat_differences(d), "reruns": reruns(d), "stage1_on_both_nodes": stage1_on_both_nodes(d), "order_change": order_change(d)}
+    with open(os.path.join(d, OUT_REPEAT), "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.write("\n")
+    manifest.write_json(os.path.join(d, f"manifest_{OUT_REPEAT}"), manifest.build({
+        "driver": "p5_posthoc.repeat_main", "reads": "p5_neural_*_records.jsonl and manifests, the E30/E31 first-round selections, and "
+        "p5_rerun_*_launch1_records.jsonl", "tolerance": REPEAT_TOL, "output": OUT_REPEAT, "launch": manifest.launch_provenance()}))
+    return out
+
+
+# ---------------------------------------------------------------- 8. 추가 L-bracket 세 형상과 보류 형상 둘의 참조(보충 Note S10, r9.13·r9.14, 2026-12-23)
+# 표 S30·S31의 수다. FEM 참조는 E36 사전규정(2026-12-07)과 함께 만든 파일 그대로이고, 여기서는 읽어 요약한다. 새로 푸는 것은 반사 패리티와
+# 형상 선정 탐색뿐이다(신경망 자료 아님). 참조 파일의 worst_shape_cert·worst_extrapolation_residual은 요청 모드 1–6만 본 값이다. 경쟁 모드
+# (7–9)도 채점에 쓰이므로 그 위 모드의 극값을 따로 낸다.
+OUT_ADDITIONAL = "p5_posthoc_additional_references.json"
+ADDITIONAL_SECTORS = {"lb045": "-+-+---++-", "lb055h12": "-+-+--+-+-", "lb060h12": "-+-+--+-+-"}      # E36 사전규정 §2의 표
+E36_SWEEP = {"a": tuple(round(0.30 + 0.05 * i, 2) for i in range(11)), "h": (0.08, 0.10, 0.12), "level": (40, 8, 4), "within": 0.25}
+# 보류 형상 둘(r9.14에서 표 S30·S31에 더함). 참조는 E31 사전규정(2026-11-03)과 함께 만든 파일이고, 계열은 E35 사전규정의 표다. 블록은 계열을
+# 나눠 푼 적이 없어 계열이 없다. 값은 (순차·공동·SF 실행의 태그)다.
+OUT_HELD_OUT = "p5_posthoc_held_out_references.json"
+HELD_OUT = {"lb04": {"sequential": "e31_lb04_fp", "joint": "e37_lb04_joint", "sector": "e36_lb04_m1"}, "cc07": {"sequential": "e31_cc07_fp"}}
+HELD_OUT_SECTORS = {"lb04": "-+-+--+-+-"}
+HELD_OUT_AUDIT_GRIDS = {"lb04": tuple((n, 12, 12) for n in (24, 30, 36, 42)), "cc07": ((30, 15, 12),)}      # E31 사전규정 §3.1의 후보
+
+
+def reference_extremes(ref: dict, n_requested: int = 6) -> dict:
+    """참조 파일 하나에서 외삽 증분의 최대와 단계 사이 형상 일치의 최소(요청 모드와 그 위 모드를 나누어, 모드 번호와 함께), 가장 좁은 간격."""
+    m = {int(r["mode"]): r for r in ref["modes"]}
+    parts = {"requested": range(1, n_requested + 1), "above": range(n_requested + 1, len(m) + 1)}
+
+    def at(key, pick):
+        best = {p: pick(js, key=lambda j: m[j][key]) for p, js in parts.items()}
+        return {p: {"value": m[j][key], "mode": j} for p, j in best.items()}
+
+    i = min(range(len(ref["gaps"])), key=lambda k: ref["gaps"][k])
+    return {"dof": list(ref["dof_per_level"]), "increment": at("increment", max), "shape_cert": at("shape_cert", min),
+            "gap": {"value": ref["gaps"][i], "modes": [i + 1, i + 2]}}
+
+
+def identification(recs, sectors: str) -> dict:
+    """참조 모드 전부와의 MAC(`mac_ref`)으로 본 판별 — 출력 수, 가장 약한 최적 일치, 맞은 모드별 수, 패리티 부호가 맞은 모드와 다른 출력 수."""
+    matched = {}
+    for r in recs:
+        matched[int(r["best_ref_mode"])] = matched.get(int(r["best_ref_mode"]), 0) + 1
+    return {"outputs": len(recs), "lowest_mac": min(max(r["mac_ref"]) for r in recs), "matched": dict(sorted(matched.items())),
+            "parity_against_the_mode": sum((r["parity"] > 0) != (sectors[int(r["best_ref_mode"]) - 1] == "+") for r in recs)}
+
+
+def reference_column(ref: dict, man: dict) -> dict:
+    """표 S30의 한 열 — 참조 파일과 그 형상을 푼 실행들의 manifest(감사 격자와 채점에 쓴 참조 단계가 모두 같아야 한다)."""
+    audit = {tuple(m["audit_grid"]) for m in man.values()}
+    if len(audit) != 1 or any(m["reference_level"] != ref["ladder"][-1] for m in man.values()):
+        raise ValueError(f"감사 격자나 채점에 쓴 참조 단계가 실행마다 다르다: {sorted(audit)}")
+    return {"arm": ref["geometry"].get("a"), "thickness": ref["geometry"]["h"], **reference_extremes(ref),
+            "monotone": sum(bool(r["monotone"]) for r in ref["modes"]), "levels_agree": bool(ref["clusters_consistent_across_levels"]),
+            "order_of_mode_4": ref["modes"][3]["order"], "audit_grid": list(audit.pop()), "shape_grid": list(ref["cert_grid"]),
+            "points": {k: int(m["mc_points"]) for k, m in man.items()}}
+
+
+def held_out_references(d: str = DATA_DIR) -> dict:
+    """보류 형상 둘의 표 S30 값 — 참조 파일과 실행 manifest에서."""
+    out = {}
+    for s, tags in HELD_OUT.items():
+        with open(os.path.join(d, f"p5_reference_e31_{s}.json"), encoding="utf-8") as f:
+            out[s] = reference_column(json.load(f), {k: _run_manifest(d, t) for k, t in tags.items()})
+    return out
+
+
+def additional_references(d: str = DATA_DIR) -> dict:
+    """세 형상의 표 S30 값과 모드 판별 — 참조 파일, 실행 manifest, 신경망 기록(순차 풀이, SF, 공동 풀이, 0.55 팔의 SF-2B)에서."""
+    out = {}
+    for s, sectors in ADDITIONAL_SECTORS.items():
+        with open(os.path.join(d, f"p5_reference_e36_{s}.json"), encoding="utf-8") as f:
+            ref = json.load(f)
+        tags = {"sequential": f"e36_{s}_ps", "joint": f"e37_{s}_joint", "sector": f"e36_{s}_m1"}
+        col = reference_column(ref, {k: _run_manifest(d, t) for k, t in tags.items()})
+        if col.pop("shape_grid") != col["audit_grid"]:
+            raise ValueError(f"{s}: 형상 일치도를 감사 격자에서 재지 않았다")
+        chains = [f"{e}_{s}_{c}" for e in ("e36", "e38") for c in ("m1", "m2", "m3", "m4", "p1", "p2", "p3")]
+        chains = [t for t in chains if os.path.exists(os.path.join(d, f"p5_neural_{t}_records.jsonl"))]
+        recs = {t: st.load(d, t) for t in [tags["sequential"], tags["joint"], *chains]}
+        sixth = {k: identification([r for r in recs[tags[k]] if int(r["mode"]) == 6], sectors)["matched"] for k in ("sequential", "joint")}
+        out[s] = {**col, "runs": sorted(recs),
+                  "identification": identification([r for v in recs.values() for r in v], sectors),
+                  "sequential_stage6": sixth["sequential"], "joint_rank6": sixth["joint"]}
+    return out
+
+
+def fem_parity(res: dict, g: dict) -> list:
+    """FEM 모드마다 두께 중앙면 반사 패리티 (u, Tu)/(u, u) — 절점을 거울 절점과 맞바꾸고 질량 행렬로 잰다."""
+    from ..problems import p5_block as p5
+    X = res["mesh"]["nodes"]
+    key = lambda A: [tuple(r) for r in np.round(A / 1e-9).astype(np.int64)]  # noqa: E731
+    at = {k: i for i, k in enumerate(key(X))}
+    mirror = np.array([at[k] for k in key(np.column_stack([X[:, 0], X[:, 1], float(g["h"]) - X[:, 2]]))])
+    _, M = p5.assemble(res["mesh"], g, 3)
+    out = []
+    for v in res["vec_full"].T:
+        Tv = (v.reshape(-1, 3)[mirror] * np.array([1.0, 1.0, -1.0])).ravel()
+        out.append(float(v @ (M @ Tv) / (v @ (M @ v))))
+    return out
+
+
+def audit_worst_error(grid, g: dict) -> float:
+    """인증용 매끈한 장 넷에서 그 격자의 강성·질량 형식이 갖는 상대 오차의 최댓값(기준 격자 96 × 40 × 24, 식 (S2))."""
+    from ..problems import p5_block as p5
+    return max(max(x["err_a"], x["err_b"]) for x in p5._field_errors(tuple(grid), (96, 40, 24), g, p5.AUDIT_FIELDS))
+
+
+def sector_string(parity) -> str:
+    return "".join("+" if p > 0 else "-" for p in parity)
+
+
+def solve_l_bracket(structure, level, n_modes: int = 10):
+    """(FEM 해, 형상). `structure`는 추가 형상의 이름이거나 (팔 길이, 두께)다."""
+    from ..problems import p5_block as p5
+    from . import run_p5_neural as run
+    a, h = run.E36_NEW[structure] if isinstance(structure, str) else structure
+    g = {**run.E21_GEOMETRY, "a": float(a), "h": float(h)}
+    return p5.solve(*level, n_modes=n_modes, geometry=g, faces="x0", start_vector="ones"), g
+
+
+def gap_to_the_lowest_plus_mode(lam, parity, k: int = 6):
+    """모드 k에서 그 위 가장 낮은 plus 모드까지의 상대 간격(그런 모드가 없으면 None)."""
+    up = [x for x, p in zip(lam[k:], parity[k:]) if p > 0]
+    return up[0] / lam[k - 1] - 1 if up else None
+
+
+def selected_by_the_e36_rule(rows, within: float = E36_SWEEP["within"]) -> list:
+    """E36 사전규정 §2의 선정 규칙 — mode 6이 minus이고 그 위 가장 낮은 plus 모드가 `within` 안인 (팔 길이, 두께)."""
+    gap = {(r["a"], r["h"]): gap_to_the_lowest_plus_mode(r["lam"], r["parity"]) for r in rows if r["parity"][5] < 0}
+    return sorted(k for k, v in gap.items() if v is not None and v <= within)
+
+
+def sectors_and_certification(structure, grids) -> dict:
+    """L-bracket 하나의 계열(최상단 격자의 FEM 모드에서)과 감사 격자 후보마다의 인증 오차."""
+    from . import run_p5
+    res, g = solve_l_bracket(structure, run_p5.L_LADDER[-1])
+    par = fem_parity(res, g)
+    print(f"[p5 posthoc] {structure} {sector_string(par)} max ||p| - 1| = {max(abs(abs(p) - 1) for p in par):.1e}", flush=True)
+    return {"sectors": sector_string(par), "parity": par, "parity_level": list(run_p5.L_LADDER[-1]),
+            "audit_certification": {"x".join(map(str, n)): audit_worst_error(n, g) for n in grids}}
+
+
+def held_out_main(d: str = DATA_DIR) -> dict:
+    from . import manifest
+    from . import run_p5_neural as run
+    tables = held_out_references(d)
+    lb, cc = tables["lb04"], tables["cc07"]
+    lb.update(sectors_and_certification((lb["arm"], lb["thickness"]), HELD_OUT_AUDIT_GRIDS["lb04"]))
+    cc["audit_certification"] = {"x".join(map(str, n)): audit_worst_error(n, run.E31_GEOMETRY["cc07"]) for n in HELD_OUT_AUDIT_GRIDS["cc07"]}
+    out = {"role": "post hoc (r9.14, 2026-12-23); not judgments. The reference information of Tables S30 and S31 for the two held-out geometries, from the "
+                   "reference files registered with E31; the sectors of the L-bracket are measured on the finite element modes of the fine level",
+           "structures": tables}
+    with open(os.path.join(d, OUT_HELD_OUT), "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.write("\n")
+    manifest.write_json(os.path.join(d, f"manifest_{OUT_HELD_OUT}"), manifest.build({
+        "driver": "p5_posthoc.held_out_main", "reads": "p5_reference_e31_lb04.json, p5_reference_e31_cc07.json and the manifests of " + ", ".join(
+            t for v in HELD_OUT.values() for t in v.values()), "output": OUT_HELD_OUT, "launch": manifest.launch_provenance()}))
+    return out
+
+
+def additional_main(d: str = DATA_DIR) -> dict:
+    from . import manifest
+    tables = additional_references(d)
+    for s, v in tables.items():
+        v.update(sectors_and_certification(s, [(n, 12, 12) for n in (24, 30, 36)]))
+    sweep = []
+    for h in E36_SWEEP["h"]:
+        for a in E36_SWEEP["a"]:
+            res, g = solve_l_bracket((a, h), E36_SWEEP["level"])
+            sweep.append({"a": a, "h": h, "lam": [float(x) for x in res["lam"]], "parity": fem_parity(res, g)})
+    out = {"role": "post hoc (r9.13, 2026-12-23); not judgments. structures: refinement, extrapolation, shape agreement, gaps, audit grids, sectors and "
+                   "mode identification on the three additional L-brackets, from the reference files registered with E36. sweep: the finite element "
+                   "sweep behind the choice of these geometries, all 33 points of the registered range (two of them, h = 0.08 with a = 0.75 and 0.80, had not "
+                   "been solved before the registration)",
+           "structures": tables, "sweep": sweep, "selected": [list(k) for k in selected_by_the_e36_rule(sweep)]}
+    with open(os.path.join(d, OUT_ADDITIONAL), "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.write("\n")
+    manifest.write_json(os.path.join(d, f"manifest_{OUT_ADDITIONAL}"), manifest.build({
+        "driver": "p5_posthoc.additional_main", "reads": "p5_reference_e36_*.json, manifests and records of e36, e37 and e38 on lb045, lb055h12 and lb060h12",
+        "sweep": {k: list(v) if isinstance(v, tuple) else v for k, v in E36_SWEEP.items()}, "output": OUT_ADDITIONAL, "launch": manifest.launch_provenance()}))
+    return out
 
 
 def main(d: str = DATA_DIR) -> dict:

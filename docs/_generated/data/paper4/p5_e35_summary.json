@@ -1,0 +1,142 @@
+{
+  "lb05": {
+    "target": 6,
+    "conditions": {
+      "m": {
+        "n": 20,
+        "accurate_stable": 20,
+        "accurate": 20,
+        "stable": 20,
+        "best_ref_mode_counts": {
+          "6": 20
+        },
+        "Lam_median": 1.3219656560837418,
+        "Lam_min": 1.3107341955556235,
+        "Lam_max": 1.3325216718937787,
+        "parity_median": -0.9999777752866508,
+        "parity_min_abs": 0.9998916490868531
+      },
+      "p": {
+        "n": 20,
+        "accurate_stable": 0,
+        "accurate": 0,
+        "stable": 20,
+        "best_ref_mode_counts": {
+          "8": 20
+        },
+        "Lam_median": 1.595760284573493,
+        "Lam_min": 1.593198705959264,
+        "Lam_max": 1.5991680919466786,
+        "parity_median": 0.9999900221236907,
+        "parity_min_abs": 0.9999801426848707
+      },
+      "mq": {
+        "n": 20,
+        "accurate_stable": 20,
+        "accurate": 20,
+        "stable": 20,
+        "best_ref_mode_counts": {
+          "6": 20
+        },
+        "Lam_median": 1.3338012752431117,
+        "Lam_min": 1.3220040050802426,
+        "Lam_max": 1.3397936223905604,
+        "parity_median": -0.9999775260420689,
+        "parity_min_abs": 0.9999144668293343
+      },
+      "q": {
+        "n": 20,
+        "accurate_stable": 0,
+        "accurate": 0,
+        "stable": 20,
+        "best_ref_mode_counts": {
+          "8": 20
+        },
+        "Lam_median": 1.5976884089144188,
+        "Lam_min": 1.5948008779877696,
+        "Lam_max": 1.6055708477503354,
+        "parity_median": 0.9996734198483168,
+        "parity_min_abs": 0.9944854699141504
+      }
+    },
+    "frontier": {
+      "n": 20,
+      "accurate_stable": 20,
+      "chose_m": 20,
+      "m_accurate_stable": 20,
+      "p_above_m_where_m_ok": 20,
+      "rule": "per seed, the candidate of lowest audit eigenvalue among those whose ladder tail spread is at most 1e-3 (ties broken by candidate order; if none is stable, lowest audit eigenvalue overall); no reference is read"
+    },
+    "m_rule": "S1"
+  },
+  "lb04": {
+    "target": 6,
+    "conditions": {
+      "m": {
+        "n": 20,
+        "accurate_stable": 20,
+        "accurate": 20,
+        "stable": 20,
+        "best_ref_mode_counts": {
+          "6": 20
+        },
+        "Lam_median": 1.669377755910427,
+        "Lam_min": 1.6573686877916551,
+        "Lam_max": 1.6810702299428006,
+        "parity_median": -0.9999830199335281,
+        "parity_min_abs": 0.9999278469408758
+      },
+      "p": {
+        "n": 20,
+        "accurate_stable": 0,
+        "accurate": 0,
+        "stable": 20,
+        "best_ref_mode_counts": {
+          "7": 20
+        },
+        "Lam_median": 1.700968253143384,
+        "Lam_min": 1.6976938117360623,
+        "Lam_max": 1.7121175290439328,
+        "parity_median": 0.9999874451822047,
+        "parity_min_abs": 0.9999053425642727
+      },
+      "mq": {
+        "n": 20,
+        "accurate_stable": 20,
+        "accurate": 20,
+        "stable": 20,
+        "best_ref_mode_counts": {
+          "6": 20
+        },
+        "Lam_median": 1.675963707584607,
+        "Lam_min": 1.657170259203646,
+        "Lam_max": 1.7032387166379293,
+        "parity_median": -0.9999849022462981,
+        "parity_min_abs": 0.9999345518581184
+      },
+      "q": {
+        "n": 20,
+        "accurate_stable": 0,
+        "accurate": 0,
+        "stable": 20,
+        "best_ref_mode_counts": {
+          "7": 20
+        },
+        "Lam_median": 1.7215500244473723,
+        "Lam_min": 1.7119796165271466,
+        "Lam_max": 1.7301910154130986,
+        "parity_median": 0.9999611345232957,
+        "parity_min_abs": 0.9996951461255391
+      }
+    },
+    "frontier": {
+      "n": 20,
+      "accurate_stable": 20,
+      "chose_m": 20,
+      "m_accurate_stable": 20,
+      "p_above_m_where_m_ok": 20,
+      "rule": "per seed, the candidate of lowest audit eigenvalue among those whose ladder tail spread is at most 1e-3 (ties broken by candidate order; if none is stable, lowest audit eigenvalue overall); no reference is read"
+    },
+    "m_rule": "S1"
+  }
+}

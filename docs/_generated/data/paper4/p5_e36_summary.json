@@ -1,0 +1,866 @@
+{
+  "lb05": {
+    "m": 6,
+    "sf": {
+      "n": 20,
+      "accurate_by_position": {
+        "1": 18,
+        "2": 20,
+        "3": 11,
+        "4": 20,
+        "5": 20,
+        "6": 19
+      },
+      "accurate_stable_by_position": {
+        "1": 18,
+        "2": 20,
+        "3": 11,
+        "4": 17,
+        "5": 20,
+        "6": 19
+      },
+      "cells": 120,
+      "cells_accurate_stable": 105,
+      "complete_accurate": 10,
+      "complete_accurate_stable": 9,
+      "depth": {
+        "minus": 4,
+        "plus": 3
+      },
+      "trainings": 7,
+      "rule_done": true,
+      "capped": [],
+      "merged_sector_strings": {
+        "-+-+--": 20
+      },
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 20
+        },
+        "2": {
+          "2": 20
+        },
+        "3": {
+          "3": 20
+        },
+        "4": {
+          "4": 20
+        },
+        "5": {
+          "5": 20
+        },
+        "6": {
+          "6": 20
+        }
+      },
+      "parity_min_abs": 0.9999999999999998,
+      "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+    },
+    "gpu_seconds": {
+      "e36_lb05_m1": 7295.039864576,
+      "e36_lb05_m2": 9535.877065024004,
+      "e36_lb05_m3": 11772.682200048017,
+      "e36_lb05_m4": 13970.839829839999,
+      "e36_lb05_p1": 7303.285311087995,
+      "e36_lb05_p2": 9529.468417807992,
+      "e36_lb05_p3": 11742.262355983985
+    }
+  },
+  "lb04": {
+    "m": 6,
+    "sf": {
+      "n": 20,
+      "accurate_by_position": {
+        "1": 18,
+        "2": 20,
+        "3": 11,
+        "4": 20,
+        "5": 20,
+        "6": 20
+      },
+      "accurate_stable_by_position": {
+        "1": 18,
+        "2": 20,
+        "3": 11,
+        "4": 20,
+        "5": 20,
+        "6": 20
+      },
+      "cells": 120,
+      "cells_accurate_stable": 109,
+      "complete_accurate": 11,
+      "complete_accurate_stable": 11,
+      "depth": {
+        "minus": 4,
+        "plus": 3
+      },
+      "trainings": 7,
+      "rule_done": true,
+      "capped": [],
+      "merged_sector_strings": {
+        "-+-+--": 20
+      },
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 20
+        },
+        "2": {
+          "2": 20
+        },
+        "3": {
+          "3": 20
+        },
+        "4": {
+          "4": 20
+        },
+        "5": {
+          "5": 20
+        },
+        "6": {
+          "6": 20
+        }
+      },
+      "parity_min_abs": 0.9999999999999998,
+      "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+    },
+    "gpu_seconds": {
+      "e36_lb04_m1": 7602.178034275996,
+      "e36_lb04_m2": 9782.530527192008,
+      "e36_lb04_m3": 11979.330916884996,
+      "e36_lb04_m4": 14134.919197387004,
+      "e36_lb04_p1": 7608.017796971006,
+      "e36_lb04_p2": 9769.758894002996,
+      "e36_lb04_p3": 11947.847196750983
+    }
+  },
+  "lb045": {
+    "m": 6,
+    "sf": {
+      "n": 10,
+      "accurate_by_position": {
+        "1": 9,
+        "2": 10,
+        "3": 8,
+        "4": 10,
+        "5": 10,
+        "6": 10
+      },
+      "accurate_stable_by_position": {
+        "1": 9,
+        "2": 10,
+        "3": 8,
+        "4": 10,
+        "5": 10,
+        "6": 10
+      },
+      "cells": 60,
+      "cells_accurate_stable": 57,
+      "complete_accurate": 8,
+      "complete_accurate_stable": 8,
+      "depth": {
+        "minus": 4,
+        "plus": 3
+      },
+      "trainings": 7,
+      "rule_done": true,
+      "capped": [],
+      "merged_sector_strings": {
+        "-+-+--": 10
+      },
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "6": 10
+        }
+      },
+      "parity_min_abs": 0.9999999999999999,
+      "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+    },
+    "ps": {
+      "standard": {
+        "n": 10,
+        "accurate_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 0
+        },
+        "accurate_stable_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 0
+        },
+        "cells": 60,
+        "cells_accurate_stable": 50,
+        "complete_accurate": 0,
+        "complete_accurate_stable": 0
+      },
+      "sorted_plus_one": {
+        "n": 10,
+        "accurate_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 6
+        },
+        "accurate_stable_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 6
+        },
+        "cells": 60,
+        "cells_accurate_stable": 56,
+        "complete_accurate": 6,
+        "complete_accurate_stable": 6
+      },
+      "stages": 7,
+      "parity_by_stage": {
+        "1": [
+          -0.9999955822052446,
+          -0.9999931498457291,
+          -0.9999922713198438,
+          -0.9999827718290148,
+          -0.9999897565044232,
+          -0.9999863899371432,
+          -0.9999896920070783,
+          -0.9999955089569184,
+          -0.9999905753140808,
+          -0.9999925273260323
+        ],
+        "2": [
+          0.9999948485366454,
+          0.9999914352020559,
+          0.9999930211390192,
+          0.9999797065746666,
+          0.9999896847049355,
+          0.9999863427096138,
+          0.9999907778906759,
+          0.9999970232747266,
+          0.9999907601722003,
+          0.9999907540282836
+        ],
+        "3": [
+          -0.9999902583607001,
+          -0.9999851919359538,
+          -0.9999891566351047,
+          -0.999983381250212,
+          -0.9999913472091134,
+          -0.9999931205165351,
+          -0.9999893775404024,
+          -0.9999857536493302,
+          -0.9999906862924629,
+          -0.9999891094495348
+        ],
+        "4": [
+          0.9999906804982827,
+          0.9999932631462448,
+          0.9999771887515092,
+          0.9999888152398038,
+          0.9999917249650938,
+          0.9999878238232358,
+          0.9999930344507605,
+          0.9999843295784974,
+          0.9999905091066023,
+          0.9999937350729339
+        ],
+        "5": [
+          -0.9999347612352346,
+          -0.999956613405953,
+          -0.9998552634257826,
+          -0.999922465265319,
+          -0.9999739246610789,
+          -0.9999060843232226,
+          -0.9999735408686076,
+          -0.9999388531934399,
+          -0.9999764145484968,
+          -0.999970677943563
+        ],
+        "6": [
+          0.9999526251587778,
+          0.9997826403505116,
+          0.9997743883785274,
+          0.9993949850016336,
+          0.9995506823290428,
+          0.9999344365524291,
+          0.9999651928749614,
+          0.9998331261053169,
+          0.9999521514597675,
+          0.9999605951965187
+        ],
+        "7": [
+          -0.9995054841452836,
+          -0.9995401945052564,
+          -0.9992702625633971,
+          -0.9988564421048308,
+          -0.9979097428028761,
+          -0.9996149114562238,
+          -0.9996757061377048,
+          -0.9996181824695569,
+          0.9952664622858511,
+          0.9920375212048245
+        ]
+      },
+      "best_ref_mode_by_stage": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "8": 10
+        },
+        "7": {
+          "6": 7,
+          "7": 1,
+          "9": 2
+        }
+      }
+    },
+    "paired_complete": {
+      "sf_vs_ps": {
+        "n": 10,
+        "both": 0,
+        "first_only": 8,
+        "second_only": 0,
+        "neither": 2
+      },
+      "sf_vs_ps_sorted": {
+        "n": 10,
+        "both": 5,
+        "first_only": 3,
+        "second_only": 1,
+        "neither": 1
+      }
+    },
+    "gpu_seconds": {
+      "e36_lb045_m1": 3815.9850435450207,
+      "e36_lb045_m2": 4943.736571109999,
+      "e36_lb045_m3": 6039.376935184002,
+      "e36_lb045_m4": 7196.715612447006,
+      "e36_lb045_p1": 3816.092862046993,
+      "e36_lb045_p2": 4942.38390565099,
+      "e36_lb045_p3": 6068.138211142999,
+      "e36_lb045_ps": 46530.22266184
+    }
+  },
+  "lb055h12": {
+    "m": 6,
+    "sf": {
+      "n": 10,
+      "accurate_by_position": {
+        "1": 8,
+        "2": 10,
+        "3": 8,
+        "4": 7,
+        "5": 10,
+        "6": 10
+      },
+      "accurate_stable_by_position": {
+        "1": 8,
+        "2": 10,
+        "3": 8,
+        "4": 7,
+        "5": 10,
+        "6": 10
+      },
+      "cells": 60,
+      "cells_accurate_stable": 53,
+      "complete_accurate": 4,
+      "complete_accurate_stable": 4,
+      "depth": {
+        "minus": 4,
+        "plus": 3
+      },
+      "trainings": 7,
+      "rule_done": true,
+      "capped": [],
+      "merged_sector_strings": {
+        "-+-+--": 10
+      },
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "6": 10
+        }
+      },
+      "parity_min_abs": 0.9999999999999998,
+      "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+    },
+    "ps": {
+      "standard": {
+        "n": 10,
+        "accurate_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 0
+        },
+        "accurate_stable_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 0
+        },
+        "cells": 60,
+        "cells_accurate_stable": 50,
+        "complete_accurate": 0,
+        "complete_accurate_stable": 0
+      },
+      "sorted_plus_one": {
+        "n": 10,
+        "accurate_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 10
+        },
+        "accurate_stable_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 10
+        },
+        "cells": 60,
+        "cells_accurate_stable": 60,
+        "complete_accurate": 10,
+        "complete_accurate_stable": 10
+      },
+      "stages": 7,
+      "parity_by_stage": {
+        "1": [
+          -0.9999551155247612,
+          -0.9999648289817904,
+          -0.9999685163405957,
+          -0.9999777824237936,
+          -0.9999632929230422,
+          -0.9999690582933383,
+          -0.9999639648327056,
+          -0.9999682329431495,
+          -0.9999639257909653,
+          -0.9999332729296435
+        ],
+        "2": [
+          0.9999635698092233,
+          0.9999693083237308,
+          0.9999731169364059,
+          0.9999814786574036,
+          0.9999732860060632,
+          0.9999796451590031,
+          0.9999729455163759,
+          0.9999753324992107,
+          0.9999726328042722,
+          0.9999436561547085
+        ],
+        "3": [
+          -0.9999782570610067,
+          -0.9999956878748394,
+          -0.9999818167179133,
+          -0.9999796385377553,
+          -0.9999740028452632,
+          -0.9999827696562428,
+          -0.9999812377769642,
+          -0.9999832050589371,
+          -0.9999713096139615,
+          -0.9999919932753752
+        ],
+        "4": [
+          0.9999671538510867,
+          0.9999921116163374,
+          0.9999885484380416,
+          0.9999935848445566,
+          0.9999793923343927,
+          0.9999866098021144,
+          0.9999803679490823,
+          0.999983609862925,
+          0.9999765085018774,
+          0.9999853775349992
+        ],
+        "5": [
+          -0.9998977482821652,
+          -0.999879750718489,
+          -0.9999388231577632,
+          -0.9998647230193108,
+          -0.9999028756854031,
+          -0.9998945597494729,
+          -0.9998733278521763,
+          -0.9998582108595812,
+          -0.9999161491328302,
+          -0.9998566822019025
+        ],
+        "6": [
+          0.9987990804985235,
+          0.9999590251035548,
+          0.9997625606277332,
+          0.996983832257808,
+          0.9999371320923146,
+          0.9999460654372915,
+          0.9999540083547047,
+          0.9999464442191671,
+          0.999324563751654,
+          0.9998707265083565
+        ],
+        "7": [
+          -0.9985634075634218,
+          -0.9996859790248995,
+          -0.9989574773288358,
+          -0.9969131942370011,
+          -0.9987176044557763,
+          -0.9995464391376192,
+          -0.9994573917985489,
+          -0.9992956112957384,
+          -0.9976638041716385,
+          -0.9985614815731846
+        ]
+      },
+      "best_ref_mode_by_stage": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "7": 10
+        },
+        "7": {
+          "6": 10
+        }
+      }
+    },
+    "paired_complete": {
+      "sf_vs_ps": {
+        "n": 10,
+        "both": 0,
+        "first_only": 4,
+        "second_only": 0,
+        "neither": 6
+      },
+      "sf_vs_ps_sorted": {
+        "n": 10,
+        "both": 4,
+        "first_only": 0,
+        "second_only": 6,
+        "neither": 0
+      }
+    },
+    "gpu_seconds": {
+      "e36_lb055h12_m1": 3880.84539132801,
+      "e36_lb055h12_m2": 5021.86414419199,
+      "e36_lb055h12_m3": 6172.87961624001,
+      "e36_lb055h12_m4": 7298.096394783992,
+      "e36_lb055h12_p1": 3882.8352944159997,
+      "e36_lb055h12_p2": 5017.40452748799,
+      "e36_lb055h12_p3": 6159.667874303996,
+      "e36_lb055h12_ps": 51093.59915679396
+    }
+  },
+  "lb060h12": {
+    "m": 6,
+    "sf": {
+      "n": 10,
+      "accurate_by_position": {
+        "1": 9,
+        "2": 10,
+        "3": 10,
+        "4": 10,
+        "5": 10,
+        "6": 10
+      },
+      "accurate_stable_by_position": {
+        "1": 9,
+        "2": 10,
+        "3": 10,
+        "4": 10,
+        "5": 10,
+        "6": 10
+      },
+      "cells": 60,
+      "cells_accurate_stable": 59,
+      "complete_accurate": 9,
+      "complete_accurate_stable": 9,
+      "depth": {
+        "minus": 4,
+        "plus": 3
+      },
+      "trainings": 7,
+      "rule_done": true,
+      "capped": [],
+      "merged_sector_strings": {
+        "-+-+--": 10
+      },
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "6": 10
+        }
+      },
+      "parity_min_abs": 0.9999999999999999,
+      "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+    },
+    "ps": {
+      "standard": {
+        "n": 10,
+        "accurate_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 9
+        },
+        "accurate_stable_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 9
+        },
+        "cells": 60,
+        "cells_accurate_stable": 59,
+        "complete_accurate": 9,
+        "complete_accurate_stable": 9
+      },
+      "sorted_plus_one": {
+        "n": 10,
+        "accurate_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 10
+        },
+        "accurate_stable_by_position": {
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 10
+        },
+        "cells": 60,
+        "cells_accurate_stable": 60,
+        "complete_accurate": 10,
+        "complete_accurate_stable": 10
+      },
+      "stages": 7,
+      "parity_by_stage": {
+        "1": [
+          -0.9999756568464517,
+          -0.9999770132276018,
+          -0.9999855877424927,
+          -0.9999836168450669,
+          -0.9999861381766859,
+          -0.9999869384540478,
+          -0.99998731170521,
+          -0.9999741309146392,
+          -0.9999810365023479,
+          -0.9999895314759272
+        ],
+        "2": [
+          0.9999958263261377,
+          0.9999912071923988,
+          0.9999955687104102,
+          0.9999941775732141,
+          0.9999990113198839,
+          0.9999951525010192,
+          0.9999956234099129,
+          0.9999940778550804,
+          0.9999956280283626,
+          0.9999964081992452
+        ],
+        "3": [
+          -0.9999839445011338,
+          -0.9999829269544891,
+          -0.999987053152064,
+          -0.9999815829022927,
+          -0.9999823027714042,
+          -0.9999820658125872,
+          -0.9999870178349479,
+          -0.9999896666008472,
+          -0.9999788982312539,
+          -0.9999612844732855
+        ],
+        "4": [
+          0.9999757529614376,
+          0.9999856220654496,
+          0.9999909106709869,
+          0.9999909832598647,
+          0.9999796056990485,
+          0.9999841665973398,
+          0.999982839580614,
+          0.9999854140889392,
+          0.9999719923396886,
+          0.9999631157553583
+        ],
+        "5": [
+          -0.999928954392313,
+          -0.9999269984992348,
+          -0.9998120700777257,
+          -0.9998272947108771,
+          -0.9998737379917493,
+          -0.9996950921554585,
+          -0.9998557207010449,
+          -0.9996729991651165,
+          -0.999881214061021,
+          -0.9997959931382218
+        ],
+        "6": [
+          -0.9993876531441586,
+          -0.9996628991794214,
+          0.9979584914673756,
+          -0.9969484984934764,
+          -0.9997905415695708,
+          -0.9993826911273731,
+          -0.9991528754020381,
+          -0.9998660915002224,
+          -0.999475334407995,
+          -0.9998353221519065
+        ],
+        "7": [
+          0.9995675044294787,
+          0.9998643783710983,
+          -0.9978579887538368,
+          0.9980254963494753,
+          0.9999305111832849,
+          0.9995949115496309,
+          0.9994826487811194,
+          0.9999086274277187,
+          0.9997132734021821,
+          0.9999146118113527
+        ]
+      },
+      "best_ref_mode_by_stage": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "6": 9,
+          "7": 1
+        },
+        "7": {
+          "6": 1,
+          "7": 9
+        }
+      }
+    },
+    "paired_complete": {
+      "sf_vs_ps": {
+        "n": 10,
+        "both": 8,
+        "first_only": 1,
+        "second_only": 1,
+        "neither": 0
+      },
+      "sf_vs_ps_sorted": {
+        "n": 10,
+        "both": 9,
+        "first_only": 0,
+        "second_only": 1,
+        "neither": 0
+      }
+    },
+    "gpu_seconds": {
+      "e36_lb060h12_m1": 4101.042606184026,
+      "e36_lb060h12_m2": 5301.907746755984,
+      "e36_lb060h12_m3": 6503.186713161005,
+      "e36_lb060h12_m4": 7690.902609381999,
+      "e36_lb060h12_p1": 4109.512628355995,
+      "e36_lb060h12_p2": 5297.79648362298,
+      "e36_lb060h12_p3": 6488.214985152008,
+      "e36_lb060h12_ps": 49707.444600960065
+    }
+  }
+}

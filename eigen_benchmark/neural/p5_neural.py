@@ -65,11 +65,15 @@ def quadrature_family(device: str = "cpu", geometry=None, axes=None):
             for nx in ax for ny in ay for nz in az]
 
 
-def mc_quadrature(n_points: int, rng, device: str = "cpu", geometry=None):
+def mc_quadrature(n_points: int, rng, device: str = "cpu", geometry=None, paired: bool = False):
     """균등 몬테카를로 구적 — 점 n_points개, 가중은 모두 V/n (E15).
 
     Rowan 외(IJNME 2025)가 고차원 예에서 쓴 방식이다. 난수는 넘겨받은 numpy Generator에서
-    뽑으므로 재표집 시드가 같으면 비트 단위로 재현된다."""
+    뽑으므로 재표집 시드가 같으면 비트 단위로 재현된다.
+
+    `paired`(E35)는 반사 쌍 표본이다(`mc_quadrature_paired`). 기본값 False면 커밋된 표본 그대로다."""
+    if paired:
+        return mc_quadrature_paired(n_points, rng, device, geometry)
     torch.set_default_dtype(torch.float64)
     g = P5_GEOMETRY if geometry is None else geometry
     if g.get("kind") == "L":
@@ -109,6 +113,28 @@ def mc_quadrature(n_points: int, rng, device: str = "cpu", geometry=None):
     vol = float(hi.prod())
     w = torch.full((int(n_points),), vol / int(n_points), device=device)
     return pts, w
+
+
+def mirror_points(pts, g):
+    """두께 중앙면 반사 R: (x, y, z) → (x, y, h − z)(E35)."""
+    out = pts.clone()
+    out[:, 2] = float(g["h"]) - out[:, 2]
+    return out
+
+
+def mc_quadrature_paired(n_points: int, rng, device: str = "cpu", geometry=None):
+    """반사 쌍 균등 몬테카를로 구적(E35) — 균등점 n_points/2개(`mc_quadrature`와 같은 추첨)에 그 거울점을 이어 붙인다.
+
+    반환 순서는 [X; R X]이고 가중은 모두 V/n이다. 점마다의 주변분포는 균등이라 적분은 편향되지 않고, 점 집합과 가중이
+    반사에 불변이므로 반사에 홀인 적분 대상(서로 다른 반사 계열 사이의 질량·에너지 교차항)이 반올림 수준에서 0이 된다.
+    독립 난수는 n_points/2개다. 두께 방향으로 대칭이 아닌 두 층 구조는 거부한다."""
+    g = P5_GEOMETRY if geometry is None else geometry
+    if int(n_points) % 2:
+        raise ValueError(f"반사 쌍 표본은 점 수가 짝수여야 한다: {n_points}")
+    if g.get("kind") == "bilayer":
+        raise ValueError("두 층 구조는 두께 중앙면 반사에 대칭이 아니다")
+    half, w_half = mc_quadrature(int(n_points) // 2, rng, device, g)
+    return torch.cat([half, mirror_points(half, g)], 0), 0.5 * torch.cat([w_half, w_half], 0)
 
 
 STORAGE = ("raw", "orthogonalized")
@@ -156,30 +182,74 @@ def fourier_matrix(fourier: dict, device) -> torch.Tensor:
     return (float(fourier["sigma"]) * B).to(device)
 
 
+# ── E35 — 두께 중앙면 반사 계열(2026-12-06) ─────────────────────────────────────────────
+# 반사 R: (x, y, z) → (x, y, h − z), 벡터 작용 S = diag(1, 1, −1), (T u)(x) = S u(R x). 형상·재료·고정면이 R에 불변이면
+# (균질 상자·L·T-브래킷, 고정면 x = 0) 강성·질량 형식이 T에 불변이라 고유공간이 P± = (I ± T)/2의 두 계열로 갈린다.
+# "plus"는 u_x·u_y가 두께 방향 짝이고 u_z가 홀(면내·막 계열), "minus"는 그 반대(면외 굽힘·비틀림 계열)다.
+# 12성분 상태에서 T의 부호: (T u)_i(x) = S_ii u_i(R x), ∂_j (T u)_i(x) = S_ii R_jj ∂_j u_i(R x).
+SECTOR_SIGN = {"plus": 1.0, "minus": -1.0}
+REFLECT_STATE_SIGN = (1.0, 1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0)
+# 반사 쌍 표본([X; R X])에서 계열 망의 훈련 상태를 일반 망 한 번과 순서 바꿈으로 만든다(`solve_p5_neural`). 시험이 끈다.
+PAIRED_FAST = True
+
+
+class _SectorVecMLP3D(_VecMLP3D):
+    """N_s(x) = ½[N(x) ± S N(R x)] — 망 출력을 한 반사 계열로 사영한 판(E35).
+
+    파라미터 이름·모양·초기화 순서가 `_VecMLP3D`와 같다. 같은 시드면 같은 초기 망에 사영만 더한 것이다. `zmirror`는
+    망이 보는 좌표에서 z와 그 거울값의 합이다: 원좌표면 h, 정규화 좌표(z/h)면 1. 하드 BC 인자 D(x) = x는 z에
+    무관하므로 u = D·N_s도 같은 계열이고 고정면 조건도 그대로 정확하다. 거울점을 같은 배치에 이어 붙여 망을 한 번만
+    부른다."""
+
+    def __init__(self, width: int, depth: int, sector: str, zmirror: float):
+        super().__init__(width, depth)
+        self.sign, self.zmirror = SECTOR_SIGN[sector], float(zmirror)
+
+    def forward(self, xyz):
+        n = xyz.shape[0]
+        out = self.net(torch.cat([xyz, torch.cat([xyz[..., :2], self.zmirror - xyz[..., 2:]], dim=-1)], dim=0))
+        return 0.5 * (out[:n] + self.sign * out.new_tensor([1.0, 1.0, -1.0]) * out[n:])
+
+
 class EnsembleVecMLP3D:
     """시드별 파라미터를 배치로 쌓아 vmap 한 번에 전 시드를 학습한다(P1·P4와 같다).
 
-    `fourier`(E23)를 주면 입력에 고정 Fourier 특징을 붙인 망이다. 기본값 None이면 커밋된 망 그대로다."""
+    `fourier`(E23)를 주면 입력에 고정 Fourier 특징을 붙인 망이다. `sector`(E35, "plus"|"minus")와 `zmirror`를 주면 출력을
+    한 반사 계열로 사영한 망이다(`_SectorVecMLP3D`). 기본값 None이면 커밋된 망 그대로다."""
 
     def __init__(self, n_seeds: int, width: int = 64, depth: int = 4,
-                 seed: int = 0, device: str | None = None, fourier: dict | None = None):
+                 seed: int = 0, device: str | None = None, fourier: dict | None = None,
+                 sector: str | None = None, zmirror: float | None = None):
         torch.set_default_dtype(torch.float64)
         dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
         B = None if fourier is None else fourier_matrix(fourier, dev)
-        make = ((lambda: _VecMLP3D(width, depth)) if B is None
-                else (lambda: _FourierVecMLP3D(width, depth, B)))
+        if sector is not None:
+            if sector not in SECTOR_SIGN:
+                raise ValueError(f"sector는 {sorted(SECTOR_SIGN)} 중 하나여야 합니다: {sector!r}")
+            if B is not None or zmirror is None:
+                raise ValueError("반사 계열 망은 Fourier 특징 없이, zmirror와 함께 만든다")
+            make = lambda: _SectorVecMLP3D(width, depth, sector, zmirror)
+        else:
+            make = ((lambda: _VecMLP3D(width, depth)) if B is None
+                    else (lambda: _FourierVecMLP3D(width, depth, B)))
         torch.manual_seed(seed)
         models = [make().to(dev) for _ in range(n_seeds)]
         self.params, _ = stack_module_state(models)
         self.base = make().to(dev).to("meta")
         self.n_seeds, self.width, self.depth, self.device = n_seeds, width, depth, dev
         self.fourier = None if fourier is None else dict(fourier)
+        self.sector = sector
+        self.zmirror = None if sector is None else float(zmirror)
 
     def disclosure(self) -> dict:
         n = sum(v[0].numel() for v in self.params.values())
         return {"width": self.width, "depth": self.depth, "activation": "tanh",
                 "n_params_per_seed": int(n), "n_seeds": self.n_seeds,
                 **({} if self.fourier is None else {"fourier_features": self.fourier}),
+                **({} if self.sector is None else
+                   {"reflection_sector": self.sector,
+                    "sector_ansatz": "N_s(x) = [N(x) + s S N(Rx)]/2, R: z -> h - z, S = diag(1, 1, -1), "
+                                     "s = +1 (plus) or -1 (minus)"}),
                 "ansatz": "u = x * N(x,y,z); the clamped face x = 0 is satisfied "
                           "exactly by construction, not by a penalty"}
 
@@ -483,7 +553,9 @@ def solve_p5_neural(n_modes: int = 6, n_seeds: int = 20, iters: int = 20000,
                     ladder_chunk: int | None = None, stored=None,
                     stored_iters: int | None = None, on_checkpoint=None,
                     checkpoint_every: int | None = None, lr_milestones=None,
-                    fourier: dict | None = None, init_seed_offset: int = 0) -> dict:
+                    fourier: dict | None = None, init_seed_offset: int = 0,
+                    sector: str | None = None, mc_paired: bool = False,
+                    stored_paired: bool = False) -> dict:
     """3D 블록의 최저 n_modes개 Λ를 순차 Rayleigh 최소화로 푼다.
 
     `projection`은 P1·P4와 같은 세 규칙이다. P5가 묻는 것은 raw 저장 스팬이 질량-직교
@@ -528,7 +600,24 @@ def solve_p5_neural(n_modes: int = 6, n_seeds: int = 20, iters: int = 20000,
 
     E27: `stored`의 원소가 `MixedStoredStage`이면 시드마다 다른 경로의 망을 저장 단계로 둔다(제 축척으로 잰다).
     `init_seed_offset`은 학습하는 단계의 초기화 난수(seed·1000 + 단계)에 더하는 값이다 — 재초기화 경로. 기본값 0이면
-    커밋된 초기화다."""
+    커밋된 초기화다.
+
+    E35: `sector`("plus"|"minus")를 주면 **학습하는 단계**의 망 출력을 한 반사 계열로 사영한다(`_SectorVecMLP3D`, 저장된
+    망은 제 구조 그대로). 모든 상태 계산(훈련·감사·사다리·저장)이 같은 사영을 거친다. 영역·재료·고정면이 두께 중앙면
+    반사에 불변일 때만 받는다. `mc_paired`는 몬테카를로 훈련 표본을 반사 쌍으로 뽑는다(`mc_quadrature_paired`). 둘 다
+    기본값이면 커밋된 경로 그대로다.
+
+    E36: `stored_paired`는 저장 단계가 반사 쌍 표본으로 학습됐다는 뜻이다 — 저장 단계가 뽑았을 표본만큼 넘기는 난수도 쌍
+    추첨이라, 한 계열의 단계를 한 단계씩 이어 풀어도 한 번에 푼 실행과 같은 난수열이다. 쌍 표본에서는 저장된 계열 망의
+    훈련 표본 상태도 빠른 경로(사영 없는 같은 망 한 번의 평가와 순서 바꿈)로 만든다. 기본값이면 커밋된 경로 그대로다."""
+    if sector is not None and (g_kind := (geometry or P5_GEOMETRY).get("kind")) == "bilayer":
+        raise ValueError(f"반사 계열은 두께 방향으로 대칭인 구조에서만 쓴다: kind={g_kind!r}")
+    if sector is not None and bc not in BC_DISTANCE:
+        raise ValueError(f"반사 계열은 반사에 불변인 하드 BC({sorted(BC_DISTANCE)})에서만 쓴다: {bc!r}")
+    if mc_paired and not mc_points:
+        raise ValueError("mc_paired는 몬테카를로 훈련 구적(mc_points)과 함께 쓴다")
+    if stored_paired and (not mc_points or stored is None):
+        raise ValueError("stored_paired는 저장 단계(stored)·몬테카를로 훈련 구적(mc_points)과 함께 쓴다")
     if storage not in STORAGE:
         raise ValueError(f"storage는 {STORAGE} 중 하나여야 합니다: {storage!r}")
     if mc_points and not resample_every:
@@ -558,6 +647,30 @@ def solve_p5_neural(n_modes: int = 6, n_seeds: int = 20, iters: int = 20000,
           if normalize_input else None)
     # E13-b: 하드 BC의 거리함수. 기본값은 커밋된 한 면 고정이다.
     dist = None if bc == "clamped_x0" else bc
+    # E35 — 망이 보는 좌표에서의 반사 기준 합(원좌표 h, 정규화 좌표 1).
+    zmirror = (None if sector is None else
+               float(g["h"]) / (float(input_scale(g)[2]) if normalize_input else 1.0))
+    # E35 — 반사 쌍 표본에서는 거울점이 표본 안에 있다. 학습 손실의 계열 상태를 ½[S(x) + s σ⊙S(R x)](σ = REFLECT_STATE_SIGN,
+    # S는 사영 없는 같은 망의 상태)로 만들면 계열 망의 상태와 수학적으로 같고 망 평가가 절반이다. 감사·사다리는 계열 망 그대로다.
+    pair_ok = bool(mc_points) and (bool(mc_paired) or bool(stored_paired)) and PAIRED_FAST
+    pair_fast = sector is not None and bool(mc_paired) and PAIRED_FAST
+    if pair_ok:
+        with torch.random.fork_rng(devices=[]):
+            plain_base = _VecMLP3D(width, depth).to(dev).to("meta")
+        refl = torch.tensor(REFLECT_STATE_SIGN, device=dev)[:, None]
+        half = int(mc_points) // 2
+        perm_pair = torch.cat([torch.arange(half, 2 * half), torch.arange(0, half)]).to(dev)
+    if pair_fast:
+        sig_pair = SECTOR_SIGN[sector] * refl
+    # E36 — 저장된 계열 망의 빠른 경로가 맞으려면 그 망의 거울 기준이 이 실행의 것과 같아야 한다(같은 좌표 축척).
+    zm_run = float(g["h"]) / (float(input_scale(g)[2]) if normalize_input else 1.0)
+
+    def _train_state(p, base, points, trained):
+        """훈련 표본의 상태. 빠른 경로는 학습하는 계열 단계에만 쓴다 — 저장 단계는 제 망(사영 없는 일반 망)이다."""
+        if pair_fast and trained:
+            S0 = _state_one(p, plain_base, points, sc, dist, g)
+            return 0.5 * (S0 + sig_pair * S0[:, perm_pair])
+        return _state_one(p, base, points, sc, dist, g)
     pts, w = quadrature(grid, dev, g)
     # 감사 격자를 주지 않으면 훈련 격자가 곧 감사 격자다(v1 동작).
     pts_a, w_a = (quadrature(audit_grid, dev, g) if audit_grid is not None
@@ -579,19 +692,27 @@ def solve_p5_neural(n_modes: int = 6, n_seeds: int = 20, iters: int = 20000,
     proj_mass = []
     shapes = []          # 스테이지가 실제로 내놓은 함수(사영 후 변위 3성분)
 
-    def _stack_at(points, upto):
+    def _stack_at(points, upto, paired=False):
         """앞선 upto개 모드의 **원시** 상태를 주어진 점에서 다시 계산한다.
 
         저장된 값을 다른 격자에 그대로 쓰면 사영이 그 격자에서 직교를 만들지 못해
-        deflation이 조용히 무력해진다 — 훈련·감사 어느 쪽으로 옮기든 마찬가지다."""
+        deflation이 조용히 무력해진다 — 훈련·감사 어느 쪽으로 옮기든 마찬가지다.
+        `paired`는 점이 반사 쌍 몬테카를로 표본이라는 뜻이다(E36 빠른 경로)."""
         with torch.no_grad():
-            raw = tuple(_ens_states(e_, points).detach() for e_ in ensembles[:upto])
+            raw = tuple(_ens_states(e_, points, paired).detach() for e_ in ensembles[:upto])
             return raw if storage == "raw" else _orthogonalized(raw)
 
-    def _ens_states(e_, points):
-        """앙상블 하나의 전 시드 상태. E27의 혼합 저장 단계는 구성 요소마다 제 축척으로 잰다."""
+    def _ens_states(e_, points, paired=False):
+        """앙상블 하나의 전 시드 상태. E27의 혼합 저장 단계는 구성 요소마다 제 축척으로 잰다.
+        E36: 반사 쌍 표본에서 계열 망이면 사영 없는 같은 망 한 번의 평가로 만든다(학습 단계의 빠른 경로와 같은 식)."""
         if isinstance(e_, MixedStoredStage):
             return e_.states(points, dist, g)
+        if (paired and pair_ok and getattr(e_, "sector", None) is not None and e_.fourier is None
+                and (int(e_.width), int(e_.depth)) == (int(width), int(depth))
+                and abs(float(e_.zmirror) - zm_run) <= 1e-12 * max(1.0, zm_run)
+                and int(points.shape[0]) == 2 * half):
+            S0 = vmap(lambda p: _state_one(p, plain_base, points, sc, dist, g))(e_.params)
+            return 0.5 * (S0 + SECTOR_SIGN[e_.sector] * refl * S0[..., perm_pair])
         return vmap(lambda p, e=e_: _state_one(p, e.base, points, sc, dist, g))(e_.params)
 
     def _orthogonalized(raw):
@@ -609,7 +730,7 @@ def solve_p5_neural(n_modes: int = 6, n_seeds: int = 20, iters: int = 20000,
             ens = stored[k]          # E21h — 저장된 망, 학습하지 않는다
         else:
             ens = EnsembleVecMLP3D(n_seeds, width, depth, seed=seed * 1000 + k + int(init_seed_offset),
-                                   device=dev, fourier=fourier)
+                                   device=dev, fourier=fourier, sector=sector, zmirror=zmirror)
             # `stack_module_state`가 돌려주는 텐서를 **그대로** 최적화한다. clone()을 끼우면
             # non-leaf가 되어 Adam이 거부한다(P4와 같은 처리).
             opt = torch.optim.Adam(list(ens.params.values()), lr=lr)
@@ -650,30 +771,32 @@ def solve_p5_neural(n_modes: int = 6, n_seeds: int = 20, iters: int = 20000,
             # E21h — 저장 단계가 `stored_iters`회 학습하며 뽑았을 표본만큼 난수를 넘긴다(아래 학습 루프의
             # 재표집과 같은 시점들). 마지막 표본은 그 단계의 훈련 격자 Λ를 재는 데 쓴다.
             # E25: `stored_iters`가 목록이면 저장 단계마다의 반복 수다(4배 일정으로 다시 푼 단계 뒤를 이어 풀 때).
+            # E35: 저장 단계는 쌍이 아닌 표본으로 학습했으므로 넘기는 난수도 그 추첨이다(`mc_paired`는 새 단계에만).
+            # E36: 저장 단계가 쌍 표본으로 학습했으면(`stored_paired`) 쌍 추첨으로 넘긴다.
             si = stored_iters[k] if isinstance(stored_iters, (list, tuple)) else stored_iters
             for _it in range(0, int(si), resample_every):
                 if mc_points:
-                    cur_pts, cur_w = mc_quadrature(mc_points, rng, dev, g)
+                    cur_pts, cur_w = mc_quadrature(mc_points, rng, dev, g, paired=bool(stored_paired))
                 else:
                     cur_pts, cur_w = family[int(rng.integers(len(family)))]
                 grids_used.add(int(len(cur_w)))
             E_cur = young_at(cur_pts, g)
-            cur_stack = _stack_at(cur_pts, k)
+            cur_stack = _stack_at(cur_pts, k, paired=bool(stored_paired) and bool(mc_points))
         for it in (range(iters + 1) if k >= n_stored else ()):
             if resample_every and it % resample_every == 0 and it < iters:
                 # **격자를 갈면 저장 스팬도 그 격자에서 다시 평가해야 한다.**
                 # 옛 격자의 값을 그대로 쓰면 사영이 현재 격자에서 직교를 만들지 못해
                 # deflation이 조용히 무력해진다.
                 if mc_points:
-                    cur_pts, cur_w = mc_quadrature(mc_points, rng, dev, g)
+                    cur_pts, cur_w = mc_quadrature(mc_points, rng, dev, g, paired=mc_paired)
                 else:
                     cur_pts, cur_w = family[int(rng.integers(len(family)))]
                 E_cur = young_at(cur_pts, g)
                 grids_used.add(int(len(cur_w)))
-                cur_stack = _stack_at(cur_pts, k)
+                cur_stack = _stack_at(cur_pts, k, paired=bool(mc_paired) and bool(mc_points))
 
             def loss_cur(p, *prev):
-                S = _state_one(p, ens.base, cur_pts, sc, dist, g)
+                S = _train_state(p, ens.base, cur_pts, True)
                 if prev:
                     S = proj(S, torch.stack(prev, 0), cur_w)
                 return rq_from_state(S, cur_w, nu, E_cur, rho)
@@ -727,8 +850,8 @@ def solve_p5_neural(n_modes: int = 6, n_seeds: int = 20, iters: int = 20000,
                 lam.append(vmap(loss_audit)(ens.params, *audit_stack).cpu().numpy().copy())
                 # 훈련 격자에서 잰 값도 남긴다 — 두 격자가 실제로 갈라졌는지 확인 가능해야
                 # 분리가 일어났다는 주장이 검증된다(v2 §4.1).
-                def _loss_train(p, *prev):
-                    S = _state_one(p, ens.base, cur_pts, sc, dist, g)
+                def _loss_train(p, *prev, trained=k >= n_stored):
+                    S = _train_state(p, ens.base, cur_pts, trained)
                     if prev:
                         S = proj(S, torch.stack(prev, 0), cur_w)
                     return rq_from_state(S, cur_w, nu, E_cur, rho)
@@ -859,6 +982,7 @@ def solve_p5_neural(n_modes: int = 6, n_seeds: int = 20, iters: int = 20000,
             "n_stored": n_stored, "stored_iters": stored_iters,
             "lr_milestones": None if lr_milestones is None else [int(v) for v in lr_milestones],
             "fourier": None if fourier is None else dict(fourier),
+            "sector": sector, "mc_paired": bool(mc_paired), "stored_paired": bool(stored_paired),
             "n_q": int(len(w)), "width": width, "depth": depth,
             "bc": bc,
             "disclosure": {**ens.disclosure(),

@@ -1,0 +1,28 @@
+규칙: chain
+structure    B  stage    zeta0  cls  near_tau  accurate  n verdict
+  bilayer 1134      2 5.49e-32 safe     False        20 20     Hit
+  bilayer 1134      3 1.33e-05 safe     False        20 20     Hit
+  bilayer 1134      4  3.6e-05 safe     False        20 20     Hit
+  bilayer 1134      5 0.000163 none     False        10 20       -
+  bilayer 1134      6  0.00079 fail     False         0 10     Hit
+    thick 1134      2 3.98e-32 safe     False        20 20     Hit
+    thick 1134      3 7.56e-07 safe     False        20 20     Hit
+    thick 1134      4 8.14e-06 safe     False        20 20     Hit
+    thick 1134      5 0.000487 none      True        17 20       -
+    thick 1134      6 1.43e-06 safe     False        17 17     Hit
+
+E33-Z(chain): 예측한 stage 8개 중 Hit 8개 (fail 1/1, safe 7/7); n<5로 판정하지 않은 예측 0개
+
+E33-P: modes 4-6 정확도 차 (현재 구적 사영 - 저장 시 직교화), 95% seed-cluster bootstrap
+structure    B  seeds   diff     lo     hi  rule  fail_predicted  predicted_rule verdict
+  bilayer 1134     20 +0.500 +0.433 +0.567     1            True               1     Hit
+    thick 1134     20 +0.050 +0.000 +0.100     2           False               2     Hit
+
+E33-D: run 중 drift / 학습 전 읽기 (허용 배수 1.25)
+structure    B  stage  drift_pre  drift_inrun  ratio verdict
+  bilayer 1134      4     0.0278       0.0277  0.997     Hit
+  bilayer 1134      5     0.0472       0.0437  0.926     Hit
+  bilayer 1134      6     0.0476       0.0437  0.918     Hit
+    thick 1134      4     0.0278       0.0278      1     Hit
+    thick 1134      5     0.0474        0.044  0.928     Hit
+    thick 1134      6     0.0474       0.0442  0.931     Hit

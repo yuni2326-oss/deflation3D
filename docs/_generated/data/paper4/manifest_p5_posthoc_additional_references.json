@@ -1,0 +1,46 @@
+{
+  "git_sha": "b449cb78562472b5b0aa3b0bbf0665076e2d8427",
+  "git_branch": "master",
+  "git_dirty": true,
+  "timestamp_utc": "2026-12-23T02:31:08.703988+00:00",
+  "python": "3.12.3",
+  "numpy": "2.5.0",
+  "scipy": "1.18.0",
+  "mpmath": "1.3.0",
+  "platform": "Linux 6.17.0-1026-nvidia aarch64",
+  "precision": "fp64 + mpmath dps=50",
+  "driver": "p5_posthoc.additional_main",
+  "reads": "p5_reference_e36_*.json, manifests and records of e36, e37 and e38 on lb045, lb055h12 and lb060h12",
+  "sweep": {
+    "a": [
+      0.3,
+      0.35,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8
+    ],
+    "h": [
+      0.08,
+      0.1,
+      0.12
+    ],
+    "level": [
+      40,
+      8,
+      4
+    ],
+    "within": 0.25
+  },
+  "output": "p5_posthoc_additional_references.json",
+  "launch": {
+    "git_sha": "b449cb78562472b5b0aa3b0bbf0665076e2d8427",
+    "git_dirty": true,
+    "timestamp_utc": "2026-12-23T02:31:08.687932+00:00"
+  }
+}

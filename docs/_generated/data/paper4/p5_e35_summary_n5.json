@@ -1,0 +1,86 @@
+{
+  "lb05": {
+    "target": 6,
+    "conditions": {
+      "m": {
+        "n": 5,
+        "accurate_stable": 5,
+        "accurate": 5,
+        "stable": 5,
+        "best_ref_mode_counts": {
+          "6": 5
+        },
+        "Lam_median": 1.3182121013455763,
+        "Lam_min": 1.3137979049521862,
+        "Lam_max": 1.3291513329547837,
+        "parity_median": -0.9999799182872374,
+        "parity_min_abs": 0.9999337303610759
+      },
+      "p": {
+        "n": 5,
+        "accurate_stable": 0,
+        "accurate": 0,
+        "stable": 5,
+        "best_ref_mode_counts": {
+          "8": 5
+        },
+        "Lam_median": 1.597558754702754,
+        "Lam_min": 1.5953943573474796,
+        "Lam_max": 1.5998476547400213,
+        "parity_median": 0.999990099721194,
+        "parity_min_abs": 0.9999896300526576
+      }
+    },
+    "frontier": {
+      "n": 5,
+      "accurate_stable": 5,
+      "chose_m": 5,
+      "m_accurate_stable": 5,
+      "p_above_m_where_m_ok": 5,
+      "rule": "per seed, the candidate of lowest audit eigenvalue among those whose ladder tail spread is at most 1e-3 (ties broken by candidate order; if none is stable, lowest audit eigenvalue overall); no reference is read"
+    },
+    "m_rule": "pilot_go"
+  },
+  "lb04": {
+    "target": 6,
+    "conditions": {
+      "m": {
+        "n": 5,
+        "accurate_stable": 5,
+        "accurate": 5,
+        "stable": 5,
+        "best_ref_mode_counts": {
+          "6": 5
+        },
+        "Lam_median": 1.6679658986526458,
+        "Lam_min": 1.6573686877258669,
+        "Lam_max": 1.6810703201668569,
+        "parity_median": -0.9999874459111039,
+        "parity_min_abs": 0.9999618758376482
+      },
+      "p": {
+        "n": 5,
+        "accurate_stable": 0,
+        "accurate": 0,
+        "stable": 5,
+        "best_ref_mode_counts": {
+          "7": 5
+        },
+        "Lam_median": 1.7059332351490182,
+        "Lam_min": 1.6993076056127188,
+        "Lam_max": 1.7115374420871843,
+        "parity_median": 0.9999852846249542,
+        "parity_min_abs": 0.9999815408653876
+      }
+    },
+    "frontier": {
+      "n": 5,
+      "accurate_stable": 5,
+      "chose_m": 5,
+      "m_accurate_stable": 5,
+      "p_above_m_where_m_ok": 5,
+      "rule": "per seed, the candidate of lowest audit eigenvalue among those whose ladder tail spread is at most 1e-3 (ties broken by candidate order; if none is stable, lowest audit eigenvalue overall); no reference is read"
+    },
+    "m_rule": "pilot_go"
+  }
+}

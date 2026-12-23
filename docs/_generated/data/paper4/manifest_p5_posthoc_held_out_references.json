@@ -1,0 +1,20 @@
+{
+  "git_sha": "f6cc726ea587529acd22046610338cc2c4d43f48",
+  "git_branch": "master",
+  "git_dirty": true,
+  "timestamp_utc": "2026-12-23T05:03:51.719426+00:00",
+  "python": "3.12.3",
+  "numpy": "2.5.0",
+  "scipy": "1.18.0",
+  "mpmath": "1.3.0",
+  "platform": "Linux 6.17.0-1026-nvidia aarch64",
+  "precision": "fp64 + mpmath dps=50",
+  "driver": "p5_posthoc.held_out_main",
+  "reads": "p5_reference_e31_lb04.json, p5_reference_e31_cc07.json and the manifests of e31_lb04_fp, e37_lb04_joint, e36_lb04_m1, e31_cc07_fp",
+  "output": "p5_posthoc_held_out_references.json",
+  "launch": {
+    "git_sha": "f6cc726ea587529acd22046610338cc2c4d43f48",
+    "git_dirty": true,
+    "timestamp_utc": "2026-12-23T05:03:51.703786+00:00"
+  }
+}

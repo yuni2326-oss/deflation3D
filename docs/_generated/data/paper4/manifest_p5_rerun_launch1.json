@@ -1,0 +1,32 @@
+{
+  "role": "interim records of two launches that ended before completion, kept to compare them with the relaunched runs (main-text Section 2.3, Table S21); not scored",
+  "added": "2026-12-22, r9.11",
+  "launches": {
+    "e28_cc_s1_long": {
+      "file": "p5_rerun_e28_cc_s1_long_launch1_records.jsonl",
+      "node": "dgx01",
+      "launch": {
+        "git_sha": "2b48f6b059aaf774b95a9181b7ae17084f2c2e09",
+        "timestamp_utc": "2026-10-23T08:36:08Z"
+      },
+      "ended": "2026-10-23T15:38:14Z, exit code 1: the span diagnostics of a one-stage run have no row and the writer refused an empty table; the 20 trained cells were already in the interim records",
+      "relaunched_as": "e28_cc_s1_long, code 309695d, same launch script and node; the code change touches file writing only",
+      "source": "runs/e28/failed_2b48f6b/p5_neural_e28_cc_s1_long_partial_records.jsonl",
+      "sha256": "2dc659d766cd3738cd49fdc4b719a309795a13b72b9536407225601ebe3c74f9",
+      "cells": 20
+    },
+    "e21lb_exact_norm": {
+      "file": "p5_rerun_e21lb_exact_norm_launch1_records.jsonl",
+      "node": "dgx02",
+      "launch": {
+        "git_sha": "fd9f45c4c048dcf6944fd5056b8b9d045b746d06",
+        "timestamp_utc": "2026-10-13T03:14:17Z"
+      },
+      "ended": "2026-10-13T05:38Z, power loss of the node during stage 2; stage 1 was in the interim records",
+      "relaunched_as": "e21lb_exact_norm, same code, launch script, and node, from the start",
+      "source": "runs/e21g/e21g_gauss_attempt1/p5_neural_e21lb_exact_norm_partial_records.jsonl",
+      "sha256": "de3caa25d5191a7abf4afc1ec4221393a9380824b66cecb43283657299aaae49",
+      "cells": 20
+    }
+  }
+}

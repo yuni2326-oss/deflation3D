@@ -1,0 +1,617 @@
+{
+  "shapes": {
+    "lb04": {
+      "m": 6,
+      "sf2b": {
+        "n": 20,
+        "accurate_by_position": {
+          "1": 18,
+          "2": 20,
+          "3": 17,
+          "4": 20,
+          "5": 20,
+          "6": 19
+        },
+        "accurate_stable_by_position": {
+          "1": 18,
+          "2": 20,
+          "3": 17,
+          "4": 20,
+          "5": 20,
+          "6": 19
+        },
+        "cells": 120,
+        "cells_accurate_stable": 114,
+        "complete_accurate": 16,
+        "complete_accurate_stable": 16,
+        "depth": {
+          "minus": 4,
+          "plus": 3
+        },
+        "trainings": 7,
+        "rule_done": true,
+        "capped": [],
+        "merged_sector_strings": {
+          "-+-+--": 19,
+          "-+-+-+": 1
+        },
+        "best_ref_mode_by_position": {
+          "1": {
+            "1": 20
+          },
+          "2": {
+            "2": 20
+          },
+          "3": {
+            "3": 20
+          },
+          "4": {
+            "4": 20
+          },
+          "5": {
+            "5": 20
+          },
+          "6": {
+            "6": 19,
+            "7": 1
+          }
+        },
+        "parity_min_abs": 0.9999999999999997,
+        "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+      },
+      "sf_e36": {
+        "n": 20,
+        "accurate_by_position": {
+          "1": 18,
+          "2": 20,
+          "3": 11,
+          "4": 20,
+          "5": 20,
+          "6": 20
+        },
+        "accurate_stable_by_position": {
+          "1": 18,
+          "2": 20,
+          "3": 11,
+          "4": 20,
+          "5": 20,
+          "6": 20
+        },
+        "cells": 120,
+        "cells_accurate_stable": 109,
+        "complete_accurate": 11,
+        "complete_accurate_stable": 11,
+        "depth": {
+          "minus": 4,
+          "plus": 3
+        },
+        "trainings": 7,
+        "rule_done": true,
+        "capped": [],
+        "merged_sector_strings": {
+          "-+-+--": 20
+        },
+        "best_ref_mode_by_position": {
+          "1": {
+            "1": 20
+          },
+          "2": {
+            "2": 20
+          },
+          "3": {
+            "3": 20
+          },
+          "4": {
+            "4": 20
+          },
+          "5": {
+            "5": 20
+          },
+          "6": {
+            "6": 20
+          }
+        },
+        "parity_min_abs": 0.9999999999999998,
+        "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+      },
+      "early": {
+        "sf2b": {
+          "cells": 100,
+          "inaccurate": 5,
+          "elam": 5,
+          "other": 0
+        },
+        "sf_e36": {
+          "cells": 100,
+          "inaccurate": 11,
+          "elam": 11,
+          "other": 0
+        }
+      },
+      "elam_median_by_position": {
+        "sf2b": {
+          "1": 0.015311676470916096,
+          "2": 0.008270972380356652,
+          "3": 0.03658913007035412,
+          "4": 0.01726066976370625,
+          "5": 0.02076426877053087,
+          "6": 0.02330372298976931
+        },
+        "sf_e36": {
+          "1": 0.017679308202439244,
+          "2": 0.008676705285047194,
+          "3": 0.04749646300083035,
+          "4": 0.02575977947166779,
+          "5": 0.0221056405633,
+          "6": 0.027691307998363474
+        }
+      },
+      "incomplete_seeds": {
+        "sf2b": [
+          3,
+          12,
+          18,
+          19
+        ],
+        "sf_e36": [
+          5,
+          9,
+          12,
+          13,
+          14,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "paired_complete": {
+        "n": 20,
+        "both": 10,
+        "first_only": 6,
+        "second_only": 1,
+        "neither": 3,
+        "mcnemar_exact_p": 0.125
+      },
+      "targets": {
+        "complete": 16,
+        "position6": 19,
+        "complete_met": true,
+        "position6_met": true
+      },
+      "prediction": {
+        "position3_elam_median": 0.03658913007035412,
+        "position3_le_3pct": false
+      },
+      "gpu_seconds": {
+        "e38_lb04_m1": 13880.269872785022,
+        "e38_lb04_m2": 17527.539752207987,
+        "e38_lb04_m3": 21730.167922160006,
+        "e38_lb04_m4": 26950.95763838297,
+        "e38_lb04_p1": 13384.131321199995,
+        "e38_lb04_p2": 17514.970954975986,
+        "e38_lb04_p3": 21677.759337024007,
+        "e36_lb04_m1": 7602.178034275996,
+        "e36_lb04_m2": 9782.530527192008,
+        "e36_lb04_m3": 11979.330916884996,
+        "e36_lb04_m4": 14134.919197387004,
+        "e36_lb04_p1": 7608.017796971006,
+        "e36_lb04_p2": 9769.758894002996,
+        "e36_lb04_p3": 11947.847196750983
+      }
+    },
+    "lb05": {
+      "m": 6,
+      "sf2b": {
+        "n": 20,
+        "accurate_by_position": {
+          "1": 18,
+          "2": 20,
+          "3": 13,
+          "4": 15,
+          "5": 20,
+          "6": 20
+        },
+        "accurate_stable_by_position": {
+          "1": 18,
+          "2": 20,
+          "3": 13,
+          "4": 15,
+          "5": 20,
+          "6": 20
+        },
+        "cells": 120,
+        "cells_accurate_stable": 106,
+        "complete_accurate": 10,
+        "complete_accurate_stable": 10,
+        "depth": {
+          "minus": 4,
+          "plus": 3
+        },
+        "trainings": 7,
+        "rule_done": true,
+        "capped": [],
+        "merged_sector_strings": {
+          "-+-+--": 20
+        },
+        "best_ref_mode_by_position": {
+          "1": {
+            "1": 20
+          },
+          "2": {
+            "2": 20
+          },
+          "3": {
+            "3": 20
+          },
+          "4": {
+            "4": 20
+          },
+          "5": {
+            "5": 20
+          },
+          "6": {
+            "6": 20
+          }
+        },
+        "parity_min_abs": 0.9999999999999998,
+        "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+      },
+      "sf_e36": {
+        "n": 20,
+        "accurate_by_position": {
+          "1": 18,
+          "2": 20,
+          "3": 11,
+          "4": 20,
+          "5": 20,
+          "6": 19
+        },
+        "accurate_stable_by_position": {
+          "1": 18,
+          "2": 20,
+          "3": 11,
+          "4": 17,
+          "5": 20,
+          "6": 19
+        },
+        "cells": 120,
+        "cells_accurate_stable": 105,
+        "complete_accurate": 10,
+        "complete_accurate_stable": 9,
+        "depth": {
+          "minus": 4,
+          "plus": 3
+        },
+        "trainings": 7,
+        "rule_done": true,
+        "capped": [],
+        "merged_sector_strings": {
+          "-+-+--": 20
+        },
+        "best_ref_mode_by_position": {
+          "1": {
+            "1": 20
+          },
+          "2": {
+            "2": 20
+          },
+          "3": {
+            "3": 20
+          },
+          "4": {
+            "4": 20
+          },
+          "5": {
+            "5": 20
+          },
+          "6": {
+            "6": 20
+          }
+        },
+        "parity_min_abs": 0.9999999999999998,
+        "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+      },
+      "early": {
+        "sf2b": {
+          "cells": 100,
+          "inaccurate": 14,
+          "elam": 14,
+          "other": 0
+        },
+        "sf_e36": {
+          "cells": 100,
+          "inaccurate": 11,
+          "elam": 11,
+          "other": 0
+        }
+      },
+      "elam_median_by_position": {
+        "sf2b": {
+          "1": 0.020989247531359605,
+          "2": 0.01385005811442069,
+          "3": 0.03575494873519629,
+          "4": 0.03506347870148808,
+          "5": 0.022159416410545127,
+          "6": 0.025813374038853858
+        },
+        "sf_e36": {
+          "1": 0.019834084640037473,
+          "2": 0.013393837510280147,
+          "3": 0.044806395551943184,
+          "4": 0.024797233668619585,
+          "5": 0.022558432380632584,
+          "6": 0.03833927481999229
+        }
+      },
+      "incomplete_seeds": {
+        "sf2b": [
+          5,
+          6,
+          9,
+          12,
+          13,
+          14,
+          15,
+          16,
+          18,
+          19
+        ],
+        "sf_e36": [
+          2,
+          5,
+          9,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "paired_complete": {
+        "n": 20,
+        "both": 8,
+        "first_only": 2,
+        "second_only": 1,
+        "neither": 9,
+        "mcnemar_exact_p": 1.0
+      },
+      "targets": {
+        "complete": 14,
+        "position6": 19,
+        "complete_met": false,
+        "position6_met": true
+      },
+      "prediction": {
+        "position3_elam_median": 0.03575494873519629,
+        "position3_le_3pct": false
+      },
+      "gpu_seconds": {
+        "e38_lb05_m1": 13567.189892944007,
+        "e38_lb05_m2": 18631.31422167999,
+        "e38_lb05_m3": 23217.233831885038,
+        "e38_lb05_m4": 26681.907445488032,
+        "e38_lb05_p1": 14109.965985196992,
+        "e38_lb05_p2": 18624.167885771953,
+        "e38_lb05_p3": 23241.50438072899,
+        "e36_lb05_m1": 7295.039864576,
+        "e36_lb05_m2": 9535.877065024004,
+        "e36_lb05_m3": 11772.682200048017,
+        "e36_lb05_m4": 13970.839829839999,
+        "e36_lb05_p1": 7303.285311087995,
+        "e36_lb05_p2": 9529.468417807992,
+        "e36_lb05_p3": 11742.262355983985
+      }
+    },
+    "lb055h12": {
+      "m": 6,
+      "sf2b": {
+        "n": 10,
+        "accurate_by_position": {
+          "1": 9,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 10
+        },
+        "accurate_stable_by_position": {
+          "1": 9,
+          "2": 10,
+          "3": 10,
+          "4": 10,
+          "5": 10,
+          "6": 10
+        },
+        "cells": 60,
+        "cells_accurate_stable": 59,
+        "complete_accurate": 9,
+        "complete_accurate_stable": 9,
+        "depth": {
+          "minus": 4,
+          "plus": 3
+        },
+        "trainings": 7,
+        "rule_done": true,
+        "capped": [],
+        "merged_sector_strings": {
+          "-+-+--": 10
+        },
+        "best_ref_mode_by_position": {
+          "1": {
+            "1": 10
+          },
+          "2": {
+            "2": 10
+          },
+          "3": {
+            "3": 10
+          },
+          "4": {
+            "4": 10
+          },
+          "5": {
+            "5": 10
+          },
+          "6": {
+            "6": 10
+          }
+        },
+        "parity_min_abs": 0.9999999999999999,
+        "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+      },
+      "sf_e36": {
+        "n": 10,
+        "accurate_by_position": {
+          "1": 8,
+          "2": 10,
+          "3": 8,
+          "4": 7,
+          "5": 10,
+          "6": 10
+        },
+        "accurate_stable_by_position": {
+          "1": 8,
+          "2": 10,
+          "3": 8,
+          "4": 7,
+          "5": 10,
+          "6": 10
+        },
+        "cells": 60,
+        "cells_accurate_stable": 53,
+        "complete_accurate": 4,
+        "complete_accurate_stable": 4,
+        "depth": {
+          "minus": 4,
+          "plus": 3
+        },
+        "trainings": 7,
+        "rule_done": true,
+        "capped": [],
+        "merged_sector_strings": {
+          "-+-+--": 10
+        },
+        "best_ref_mode_by_position": {
+          "1": {
+            "1": 10
+          },
+          "2": {
+            "2": 10
+          },
+          "3": {
+            "3": 10
+          },
+          "4": {
+            "4": 10
+          },
+          "5": {
+            "5": 10
+          },
+          "6": {
+            "6": 10
+          }
+        },
+        "parity_min_abs": 0.9999999999999998,
+        "rule": "per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy merge of two sorted sequences); a round extends every sector that some seed asks for, and the final spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read"
+      },
+      "early": {
+        "sf2b": {
+          "cells": 50,
+          "inaccurate": 1,
+          "elam": 1,
+          "other": 0
+        },
+        "sf_e36": {
+          "cells": 50,
+          "inaccurate": 7,
+          "elam": 7,
+          "other": 0
+        }
+      },
+      "elam_median_by_position": {
+        "sf2b": {
+          "1": 0.015793615887575878,
+          "2": 0.01102769413757819,
+          "3": 0.025775198873548323,
+          "4": 0.025580369997355065,
+          "5": 0.018741729612004113,
+          "6": 0.01368052005701341
+        },
+        "sf_e36": {
+          "1": 0.017556840205227523,
+          "2": 0.014923921967282604,
+          "3": 0.036491779345992056,
+          "4": 0.041614070214485585,
+          "5": 0.02648566751451394,
+          "6": 0.024031081494966723
+        }
+      },
+      "incomplete_seeds": {
+        "sf2b": [
+          5
+        ],
+        "sf_e36": [
+          0,
+          1,
+          2,
+          5,
+          6,
+          9
+        ]
+      },
+      "paired_complete": {
+        "n": 10,
+        "both": 4,
+        "first_only": 5,
+        "second_only": 0,
+        "neither": 1,
+        "mcnemar_exact_p": 0.0625
+      },
+      "targets": {
+        "complete": 7,
+        "position6": 9,
+        "complete_met": true,
+        "position6_met": true
+      },
+      "prediction": {
+        "position3_elam_median": 0.025775198873548323,
+        "position3_le_3pct": true
+      },
+      "gpu_seconds": {
+        "e38_lb055h12_m1": 7237.044876495958,
+        "e38_lb055h12_m2": 9960.569474648975,
+        "e38_lb055h12_m3": 11865.865183183982,
+        "e38_lb055h12_m4": 14748.623528989963,
+        "e38_lb055h12_p1": 7558.477185688971,
+        "e38_lb055h12_p2": 9541.586408208008,
+        "e38_lb055h12_p3": 12357.241088623996,
+        "e36_lb055h12_m1": 3880.84539132801,
+        "e36_lb055h12_m2": 5021.86414419199,
+        "e36_lb055h12_m3": 6172.87961624001,
+        "e36_lb055h12_m4": 7298.096394783992,
+        "e36_lb055h12_p1": 3882.8352944159997,
+        "e36_lb055h12_p2": 5017.40452748799,
+        "e36_lb055h12_p3": 6159.667874303996
+      }
+    }
+  },
+  "decision": {
+    "finished": [
+      "lb04",
+      "lb05",
+      "lb055h12"
+    ],
+    "missing": [],
+    "label": 3,
+    "early_inaccurate": {
+      "sf2b": 20,
+      "sf_e36": 29,
+      "half": 14
+    },
+    "tradeoff": false
+  }
+}

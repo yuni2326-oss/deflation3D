@@ -357,9 +357,9 @@ def test_an_l_without_its_second_arm_is_the_box():
     box = {k: v for k, v in L_GEO.items() if k not in ("kind", "a")}
     lam_l = p5.solve(20, 4, 1, n_modes=4, geometry=g0)["lam"]
     lam_b = p5.solve(20, 4, 1, n_modes=4, geometry=box)["lam"]
-    # 절점 집합은 같다. 가장 작은 고유값의 풀이 정밀도 바닥이 1e-10 근방이다(같은 상자를 밀집·희소로
-    # 풀어도 7.5e-11 차이) — 메시가 틀리면 차이는 그보다 몇 자리 크다.
-    assert np.allclose(lam_l, lam_b, rtol=1e-9, atol=0)
+    # 절점 집합은 같다. 절점 번호가 달라 밀집 풀이의 반올림만 다르다. 가장 작은 고유값의 바닥은 BLAS 스레드 수에 따라
+    # 3e-10(1개)–1.2e-9(20개)다. 메시가 틀리면(예: x 방향 한 칸) 차이는 그보다 몇 자리 크다.
+    assert np.allclose(lam_l, lam_b, rtol=1e-8, atol=0)
 
 
 def test_l_bracket_point_evaluation_interpolates_the_nodes():

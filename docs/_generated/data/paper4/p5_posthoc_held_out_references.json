@@ -1,0 +1,138 @@
+{
+ "role": "post hoc (r9.14, 2026-12-23); not judgments. The reference information of Tables S30 and S31 for the two held-out geometries, from the reference files registered with E31; the sectors of the L-bracket are measured on the finite element modes of the fine level",
+ "structures": {
+  "cc07": {
+   "arm": null,
+   "audit_certification": {
+    "30x15x12": 9.243716903029053e-13
+   },
+   "audit_grid": [
+    30,
+    15,
+    12
+   ],
+   "dof": [
+    3105,
+    21573,
+    159885
+   ],
+   "gap": {
+    "modes": [
+     6,
+     7
+    ],
+    "value": 0.055988922491679055
+   },
+   "increment": {
+    "above": {
+     "mode": 9,
+     "value": 0.0006086726482611819
+    },
+    "requested": {
+     "mode": 1,
+     "value": 0.0011694965271674183
+    }
+   },
+   "levels_agree": true,
+   "monotone": 10,
+   "order_of_mode_4": 2.410588172231582,
+   "points": {
+    "sequential": 1134
+   },
+   "shape_cert": {
+    "above": {
+     "mode": 9,
+     "value": 0.9998229397347432
+    },
+    "requested": {
+     "mode": 5,
+     "value": 0.9999312725147915
+    }
+   },
+   "shape_grid": [
+    16,
+    8,
+    8
+   ],
+   "thickness": 0.07
+  },
+  "lb04": {
+   "arm": 0.4,
+   "audit_certification": {
+    "24x12x12": 0.017630969850722433,
+    "30x12x12": 0.0012512530404114042,
+    "36x12x12": 4.438233529913127e-06,
+    "42x12x12": 4.628194927303042e-08
+   },
+   "audit_grid": [
+    42,
+    12,
+    12
+   ],
+   "dof": [
+    7560,
+    51408,
+    376992
+   ],
+   "gap": {
+    "modes": [
+     6,
+     7
+    ],
+    "value": 0.029412184223051096
+   },
+   "increment": {
+    "above": {
+     "mode": 7,
+     "value": 0.0013506261454167767
+    },
+    "requested": {
+     "mode": 4,
+     "value": 0.0024346591855923688
+    }
+   },
+   "levels_agree": true,
+   "monotone": 10,
+   "order_of_mode_4": 1.1614396583805497,
+   "parity": [
+    -1.0000000000000013,
+    0.9999999999999987,
+    -0.9999999999999989,
+    0.999999999999997,
+    -0.9999999999999998,
+    -1.000000000000001,
+    1.0,
+    -1.0000000000000004,
+    1.0000000000000009,
+    -0.9999999999999996
+   ],
+   "parity_level": [
+    80,
+    16,
+    8
+   ],
+   "points": {
+    "joint": 1210,
+    "sector": 1210,
+    "sequential": 1210
+   },
+   "sectors": "-+-+--+-+-",
+   "shape_cert": {
+    "above": {
+     "mode": 7,
+     "value": 0.9999113899130608
+    },
+    "requested": {
+     "mode": 6,
+     "value": 0.9999839917194595
+    }
+   },
+   "shape_grid": [
+    42,
+    12,
+    12
+   ],
+   "thickness": 0.1
+  }
+ }
+}

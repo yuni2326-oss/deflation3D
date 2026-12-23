@@ -489,6 +489,7 @@ def test_e6_changes_nothing_the_committed_main_experiment_fixed():
 def test_grid_v2_can_record_gram_components_and_save_parameters(tmp_path):
     """검토 반영(2026-09-20) — 어느 Gram 쌍이 큰지를 CSV에 남기고, 망을 저장해 다음
     재측정이 순전파 비용이 되게 한다. 둘 다 **기본 꺼짐**이라 커밋된 실행은 불변이다."""
+    pytest.importorskip("torch")
     import csv
     import json
     import shutil
@@ -521,6 +522,7 @@ def test_grid_v2_passes_input_normalisation_through_and_defaults_to_raw():
 def test_oracle_fit_records_the_energy_mac_not_just_the_displacement_one():
     """잠김 가설은 **변위는 맞고 변형률은 틀린** 셀을 예측한다. E1은 손실에 두 MAC을
     다 쓰면서 기록은 질량 MAC만 남겨 그 간극을 볼 수 없었다."""
+    pytest.importorskip("torch")
     import csv
     import json
     import shutil
@@ -584,6 +586,7 @@ def test_fixed_train_grid_is_separate_from_the_audit_grid():
 def test_e12_fixed_grids_match_each_family_mean():
     """고정 조건의 훈련 격자는 대응하는 재표집 격자족의 **평균 점수와 같아야** 해상도
     축이 흐려지지 않는다. 두 값 모두 각 격자족의 중앙 격자다."""
+    pytest.importorskip("torch")
     import numpy as np
     from eigen_benchmark.neural import p5_neural as p5n
     lo = np.mean([nx * ny * nz for nx in p5n.FAMILY_NX
@@ -1068,6 +1071,7 @@ def test_e22_settings_carry_the_prespecified_design():
 
 def test_e22_family_matches_e13a_in_plane_and_on_average():
     """평면 축은 E13-a 격자족과 같고, 층마다 3·4점이라 두께 평균 7점·평균 점수가 E13-a와 같다."""
+    pytest.importorskip("torch")
     import itertools
     import numpy as np
     from eigen_benchmark.neural import p5_neural as p5n
@@ -1269,6 +1273,7 @@ def test_grid_v2_forwards_ladder_chunking_and_leaves_it_off_by_default(tmp_path,
 def test_e21d_is_the_e21b_condition_with_uniform_monte_carlo_points():
     """사전규정 2026-10-09 E21d — E21b(정확 arm, 매 반복)와 훈련 점 배치만 다르다: 가우스 격자족 대신 같은 평균
     점수의 균등 몬테카를로 점을 매 반복 새로 뽑는다(상자의 e15b와 같은 조작)."""
+    pytest.importorskip("torch")
     import numpy as np
     from eigen_benchmark.neural import p5_neural as p5n
     k, base = run.e21d_settings(), run.e21_settings("exact")
@@ -1305,6 +1310,7 @@ def test_oracle_fit_defaults_keep_the_committed_box_call():
 
 def test_oracle_fit_on_the_l_bracket_measures_held_out_and_deflated_quotients(tmp_path):
     """맞춘 격자 밖의 격자에서, 그리고 다른 실행의 저장 모드로 정확 사영한 뒤의 Rayleigh 몫을 잰다."""
+    pytest.importorskip("torch")
     import csv
     import json
     import shutil
@@ -1910,6 +1916,7 @@ def test_a_stage_one_run_keeps_its_outputs_and_feeds_the_next_stage(tmp_path):
 
 
 def test_grid_v2_refuses_a_traction_weight_for_the_variational_solver(tmp_path):
+    pytest.importorskip("torch")
     import shutil
     shutil.copy("docs/_generated/data/paper4/p5_reference.csv", tmp_path)
     with pytest.raises(ValueError):
@@ -2298,6 +2305,7 @@ def test_e31p_run_checks_its_inputs(tmp_path, monkeypatch):
 
 def test_oracle_fit_runs_on_the_held_out_l_bracket_and_records_its_prespecification(tmp_path):
     """E31p의 기하(a 0.4)에서 맞춘 격자 밖의 Rayleigh 몫과 FEM MAC, 정확 사영 뒤의 몫을 잰다(작은 설정)."""
+    pytest.importorskip("torch")
     import csv
     import json
     import shutil
@@ -2352,6 +2360,7 @@ def test_e31q_repeats_the_e31p_fits_and_keeps_their_networks(tmp_path, monkeypat
 
 def test_oracle_fit_keeps_the_fitted_network_when_asked(tmp_path):
     """`save_params`가 남긴 망을 `p5_exploit.load_stage`가 읽고, 그 상태의 Rayleigh 몫이 적합 CSV의 값과 같다. 태그가 없으면 거부한다."""
+    pytest.importorskip("torch")
     import csv
     import json
     import shutil
@@ -2420,3 +2429,367 @@ def test_e32_run_reads_the_tau_of_each_structure_and_checks_its_reference(tmp_pa
     (tmp_path / "p5_reference.csv").write_text("mode,lam_star\n1,1\n")
     run.e32_run("b283_exact", outdir=d, device="cpu")
     assert got["tag"] == "e32_b283_exact_mc" and got["tau"] == 5.0 and got["mc_points"] == 283
+
+
+# ── E33 대수 층의 전향 시험 — 두께·두 층 블록의 저장 관행 (사전규정 2026-11-23-p5-e33-prespecification.md) ──
+
+def test_e33_settings_change_only_the_rule_and_storage_of_the_first_pass():
+    """저장 관행은 그 구조의 원좌표 첫 통과(E26b)와 사영 규칙·저장 규약·드리프트 계측만 다르다(같은 시드·같은 표본). B를 줄인
+    짝은 둘 다 표본 크기만 바뀌고, 둘 사이에는 사영 규칙과 저장 규약만 다르다. B 없는 정확 사영은 첫 통과 그 자체다."""
+    for s_ in run.E33_STRUCTURES:
+        k, fp = run.e33_settings(s_), run.e26_settings(s_)
+        assert {x for x in set(k) | set(fp) if k.get(x) != fp.get(x)} == {"tag", "arms", "storage", "batch_diag"}
+        assert k["arms"] == ("diagonal",) and k["storage"] == "orthogonalized" and k["batch_diag"]
+        assert k["mc_points"] == 1134 and k["mc_resample_every"] == 1 and k["save_params"] and "normalize_input" not in k
+        lo, lx = run.e33_settings(s_, "storage", 567), run.e33_settings(s_, "exact", 567)
+        assert {x for x in set(lo) | set(lx) if lo.get(x) != lx.get(x)} == {"tag", "arms", "storage"}
+        assert lo["mc_points"] == lx["mc_points"] == 567 and lx["arms"] == ("exact",) and lx["storage"] == "raw"
+        assert {x for x in set(lo) | set(k) if lo.get(x) != k.get(x)} == {"tag", "mc_points"}
+        with pytest.raises(ValueError):
+            run.e33_settings(s_, "exact")
+    assert run.e33_settings("thick")["tag"] == "e33_thick_orth_mc" and run.e33_settings("bilayer")["tag"] == "e33_bi_orth_mc"
+    assert run.e33_tag("bilayer", "exact", 283) == "e33_bi_exact_mc_b283"
+    assert run.e33_settings("bilayer")["geometry"]["kind"] == "bilayer"
+    with pytest.raises(ValueError):
+        run.e33_settings("clamped2")
+
+
+def test_e33_run_reads_the_tau_of_the_structure_and_checks_its_reference(tmp_path, monkeypatch):
+    import json
+    got = {}
+    monkeypatch.setattr(run, "grid_v2", lambda **kw: got.update(kw) or {"verdicts": None})
+    d = str(tmp_path)
+    with pytest.raises(FileNotFoundError):          # τ 보정이 먼저다
+        run.e33_run("bilayer", outdir=d, device="cpu")
+    (tmp_path / "manifest_p5_tau_e22_bilayer.json").write_text(json.dumps({"tau": 20.0}))
+    with pytest.raises(FileNotFoundError):          # 두 층 참조가 먼저다
+        run.e33_run("bilayer", outdir=d, device="cpu")
+    (tmp_path / "p5_reference_e22_bilayer.csv").write_text("mode,lam_star\n1,1\n")
+    run.e33_run("bilayer", outdir=d, device="cpu")
+    assert got["tag"] == "e33_bi_orth_mc" and got["tau"] == 20.0 and got["outdir"] == d and got["storage"] == "orthogonalized"
+    (tmp_path / "manifest_p5_tau.json").write_text(json.dumps({"tau": 5.0}))
+    (tmp_path / "p5_reference_e13a_thick.csv").write_text("mode,lam_star\n1,1\n")
+    run.e33_run("thick", "exact", 567, outdir=d, device="cpu")
+    assert got["tag"] == "e33_thick_exact_mc_b567" and got["tau"] == 5.0 and got["mc_points"] == 567
+
+
+# ── E35 — 두께 중앙면 반사 계열(사전규정 2026-12-06-p5-e35-prespecification.md) ─────────────────
+
+def test_reflection_parity_reads_plus_one_and_minus_one_on_fem_modes_of_the_l_bracket():
+    """감사 격자의 거울점 번호와 패리티 계산을 FEM 모드로 확인한다 — 면외 굽힘(모드 1)은 −1, 면내 횡(모드 2)은 +1."""
+    pytest.importorskip("torch")
+    from eigen_benchmark.neural import p5_neural as p5n
+    from eigen_benchmark.problems import p5_block as p5
+    g = {"kind": "L", "L": 1.0, "b": 0.2, "h": 0.1, "a": 0.5, "E": 1.0, "rho": 1.0, "nu": 0.29}
+    res = p5.solve(20, 4, 2, n_modes=2, geometry=g)
+    pts, w = p5n.quadrature((16, 8, 6), "cpu", g)
+    perm = run._audit_mirror_perm((16, 8, 6), g)
+    par = [run.reflection_parity(p5.mode_at(res, m, pts.numpy()).T, w.numpy(), perm) for m in (1, 2)]
+    np.testing.assert_allclose(par, [-1.0, 1.0], atol=1e-10)
+
+
+@pytest.mark.skipif(__import__("importlib").util.find_spec("torch") is None,
+                    reason="torch 없음")
+def test_grid_v2_runs_a_sector_stage_on_fewer_seeds_than_were_stored(tmp_path):
+    """E35 — 저장 시드(2)보다 적은 시드(1)로 새 단계만 반사 계열 minus·쌍 표본으로 푼다. 기록에 계열·패리티가 붙고 manifest에
+    남는다. 계열·쌍 표본을 끈 실행의 기록에는 패리티가 없다(커밋된 스키마)."""
+    import json
+    from eigen_benchmark.drivers import run_p5
+    g = {"kind": "L", "L": 1.0, "b": 0.2, "h": 0.1, "a": 0.5, "E": 1.0, "rho": 1.0, "nu": 0.29}
+    d = str(tmp_path)
+    run_p5.structure_reference("lq", g, ladder=[(10, 2, 1), (20, 4, 2), (40, 8, 4)],
+                               n_modes=6, cert_grid=(16, 8, 6), outdir=d)
+    kw = dict(outdir=d, quick=True, arms=("exact",), control=False, device="cpu", tau=5.0,
+              geometry=g, ref_name="p5_reference_lq", ref_level=(40, 8, 4), audit_grid=(16, 8, 6),
+              check_grid=(20, 10, 8), mc_points=30, mc_resample_every=1, save_params=True, pair_scoring=True)
+    run.grid_v2(**kw, tag="lq")
+    sf = {"npz": f"{d}/p5_params_lq.npz", "tag": "lq", "arm": "exact", "cond": "mc", "n_stored": 1,
+          "width": 16, "depth": 2, "iters": 20}
+    run.grid_v2(**kw, tag="lq_m", stage_from=sf, n_seeds=1, sector="minus", mc_paired=True)
+    load = lambda t: [json.loads(x) for x in open(f"{d}/p5_neural_{t}_records.jsonl", encoding="utf-8")]
+    new = load("lq_m")
+    assert [(r["mode"], r["seed"]) for r in new] == [(2, 0)]
+    assert new[0]["sector"] == "minus" and new[0]["mc_paired"] is True and -1.0 <= new[0]["parity"] <= 1.0
+    assert len(new[0]["mac_ref"]) == 6 and 1 <= new[0]["best_ref_mode"] <= 6     # 참조 lq의 모드 6개 전부
+    assert all("parity" not in r and "mac_ref" not in r for r in load("lq"))
+    man = json.load(open(f"{d}/manifest_p5_neural_lq_m.json", encoding="utf-8"))
+    assert man["sector"] == "minus" and man["mc_paired"] is True and man["n_seeds"] == 1
+    assert "mirror pairs" in man["train_grid"]
+    assert "sector" not in json.load(open(f"{d}/manifest_p5_neural_lq.json", encoding="utf-8"))
+    with pytest.raises(ValueError):                # 저장된 시드보다 많이 돌 수 없다
+        run.grid_v2(**kw, tag="lq_x", stage_from=sf, n_seeds=3, sector="plus")
+
+
+def test_e35_settings_change_only_the_condition_on_the_first_pass_settings():
+    extra = ("tag", "n_modes", "mc_points", "sector", "mc_paired", "n_seeds", "save_hist", "checkpoint_every",
+             "stage_from")
+    drop = lambda k: {a: b for a, b in k.items() if a not in extra}
+    for s_, base, B, src in (("lb05", run.e21d_settings(), 1269, "e21lb_exact_mc1"),
+                             ("lb04", run.e31_settings("lb04"), 1210, "e31_lb04_fp")):
+        for c, (sector, paired) in run.E35_CONDS.items():
+            k = run.e35_settings(s_, c)
+            assert drop(k) == drop(base)
+            assert k["tag"] == f"e35_{s_}_s6_{c}" and k["n_modes"] == 6
+            assert k["sector"] == sector and k["mc_paired"] is paired
+            assert k["mc_points"] == (B + (B % 2) if paired else B)
+            f = k["stage_from"]
+            assert f["tag"] == src and f["npz"].endswith(f"p5_params_{src}.npz")
+            assert (f["arm"], f["cond"], f["n_stored"], f["width"], f["depth"], f["iters"]) == (
+                "exact", "mc", 5, 128, 5, run.GRID_ITERS)
+            assert k["save_hist"] is True and k["checkpoint_every"] == 2000 and k["n_seeds"] is None
+    assert run.e35_settings("lb05", "mq")["mc_points"] == 1270 and run.e35_settings("lb04", "q")["mc_points"] == 1210
+    with pytest.raises(ValueError):
+        run.e35_settings("lb06", "m")
+    with pytest.raises(ValueError):
+        run.e35_settings("lb05", "pq")
+
+
+def test_e35_run_reads_the_e21_tau_and_refuses_without_the_stored_networks(tmp_path, monkeypatch):
+    import json
+    with pytest.raises(FileNotFoundError):
+        run.e35_run("lb04", "m", outdir=str(tmp_path))
+    (tmp_path / "manifest_p5_tau_e21_lbracket.json").write_text(json.dumps({"tau": 10.0}))
+    got = {}
+    monkeypatch.setattr(run, "grid_v2", lambda **kw: got.update(kw) or {"verdicts": None})
+    monkeypatch.setattr(run, "_reference", lambda d, name="p5_reference": {m: {} for m in range(1, 11)})
+    with pytest.raises(FileNotFoundError):
+        run.e35_run("lb04", "m", outdir=str(tmp_path), device="cpu")
+    (tmp_path / "p5_params_e31_lb04_fp.npz").write_bytes(b"")
+    run.e35_run("lb04", "m", n_seeds=5, outdir=str(tmp_path), device="cpu")
+    assert got["tau"] == 10.0 and got["tag"] == "e35_lb04_s6_m_n5" and got["sector"] == "minus"
+    assert got["n_seeds"] == 5 and got["stage_from"]["npz"] == str(tmp_path / "p5_params_e31_lb04_fp.npz")
+
+
+# ── E36 — 반사 계열의 경계를 단계 1부터(사전규정 2026-12-07-p5-e36-prespecification.md) ─────────────────
+
+@pytest.mark.skipif(__import__("importlib").util.find_spec("torch") is None,
+                    reason="torch 없음")
+def test_grid_v2_continues_a_sector_chain_from_its_own_saved_networks(tmp_path):
+    """E36 — 계열 minus·쌍 표본으로 단계 1을 풀고, 그 망 파일을 계열 저장 단계로 되살려(`stage_from`의 `sector`·`paired`) 단계 2만
+    잇는다. 이어 푼 단계 2는 한 실행으로 단계 1–2를 푼 것과 같다. 일반 실행에 `record_mac_ref`를 주면 같은 판독이 붙는다."""
+    import json
+    from eigen_benchmark.drivers import run_p5
+    g = {"kind": "L", "L": 1.0, "b": 0.2, "h": 0.1, "a": 0.5, "E": 1.0, "rho": 1.0, "nu": 0.29}
+    d = str(tmp_path)
+    run_p5.structure_reference("lq", g, ladder=[(10, 2, 1), (20, 4, 2), (40, 8, 4)],
+                               n_modes=6, cert_grid=(16, 8, 6), outdir=d)
+    kw = dict(outdir=d, quick=True, arms=("exact",), control=False, device="cpu", tau=5.0,
+              geometry=g, ref_name="p5_reference_lq", ref_level=(40, 8, 4), audit_grid=(16, 8, 6),
+              check_grid=(20, 10, 8), mc_points=30, mc_resample_every=1, save_params=True, pair_scoring=True,
+              sector="minus", mc_paired=True)
+    run.grid_v2(**kw, tag="lq_m1", n_modes=1)
+    sf = {"npz": f"{d}/p5_params_lq_m1.npz", "tag": "lq_m1", "arm": "exact", "cond": "mc", "n_stored": 1,
+          "width": 16, "depth": 2, "iters": 20, "sector": "minus", "paired": True}
+    run.grid_v2(**kw, tag="lq_m2", n_modes=2, stage_from=sf)
+    run.grid_v2(**kw, tag="lq_m12", n_modes=2)
+    load = lambda t: [json.loads(x) for x in open(f"{d}/p5_neural_{t}_records.jsonl", encoding="utf-8")]
+    a, b = load("lq_m2"), [r for r in load("lq_m12") if r["mode"] == 2]
+    assert [(r["mode"], r["seed"]) for r in a] == [(2, 0), (2, 1)]
+    np.testing.assert_allclose([r["Lam"] for r in a], [r["Lam"] for r in b], rtol=1e-12)
+    assert all(abs(r["parity"] + 1.0) < 1e-9 for r in a)
+    man = json.load(open(f"{d}/manifest_p5_neural_lq_m2.json", encoding="utf-8"))
+    assert man["stage_from"]["sector"] == "minus" and man["stage_from"]["paired"] is True
+    plain = {k_: v for k_, v in kw.items() if k_ not in ("sector", "mc_paired")}
+    run.grid_v2(**plain, tag="lq_ps", n_modes=2, record_mac_ref=True)
+    ps = load("lq_ps")
+    assert all(len(r["mac_ref"]) == 6 and -1.0 <= r["parity"] <= 1.0 and r["sector"] is None for r in ps)
+    assert json.load(open(f"{d}/manifest_p5_neural_lq_ps.json", encoding="utf-8"))["record_mac_ref"] is True
+
+
+def test_e36_settings_chain_sector_stages_on_the_first_pass_settings():
+    extra = ("tag", "n_modes", "mc_points", "sector", "mc_paired", "n_seeds", "save_hist", "stage_from")
+    drop = lambda k: {a: b for a, b in k.items() if a not in extra}
+    for s_, base, B in (("lb05", run.e21d_settings(), 1270), ("lb04", run.e31_settings("lb04"), 1210)):
+        for c in run.E36_SECTORS:
+            k1, k3 = run.e36_settings(s_, c, 1), run.e36_settings(s_, c, 3)
+            assert drop(k1) == drop(base) == drop(k3)
+            assert k1["tag"] == f"e36_{s_}_{c[0]}1" and k1["n_modes"] == 1 and "stage_from" not in k1
+            assert k1["sector"] == c and k1["mc_paired"] is True and k1["mc_points"] == B and k1["n_seeds"] is None
+            f = k3["stage_from"]
+            assert f["tag"] == f"e36_{s_}_{c[0]}2" and f["npz"].endswith(f"p5_params_e36_{s_}_{c[0]}2.npz")
+            assert (f["arm"], f["cond"], f["n_stored"], f["width"], f["depth"], f["iters"], f["sector"], f["paired"]) == (
+                "exact", "mc", 2, 128, 5, run.GRID_ITERS, c, True)
+            assert k3["n_modes"] == 3 and k3["save_params"] is True
+    k = run.e36_settings("lb045", "minus", 2)
+    assert k["geometry"] == {**run.E21_GEOMETRY, "a": 0.45, "h": 0.10} and k["audit_grid"] == (36, 12, 12)
+    assert k["check_grids"] == [(48, 16, 16), (72, 24, 24), (96, 32, 32)] and k["check_grid"] == (48, 16, 16)
+    assert k["mc_points"] == 1250 and k["n_seeds"] == 10 and k["ref_name"] == "p5_reference_e36_lb045"
+    assert run.e36_settings("lb055h12", "plus", 1)["mc_points"] == 1318
+    assert run.e36_settings("lb060h12", "plus", 1)["geometry"]["h"] == 0.12
+    ps = run.e36_ps_settings("lb060h12")
+    assert ps["n_modes"] == 7 and ps["record_mac_ref"] is True and ps["mc_points"] == 1347 and ps["n_seeds"] == 10
+    assert "sector" not in ps and "mc_paired" not in ps and ps["tag"] == "e36_lb060h12_ps"
+    for bad in (lambda: run.e36_ps_settings("lb04"), lambda: run.e36_settings("lb04", "minus", 7),
+                lambda: run.e36_settings("lb04", "even", 1), lambda: run.e36_settings("lb06", "plus", 1)):
+        with pytest.raises(ValueError):
+            bad()
+
+
+def test_e36_new_shape_grids_follow_the_e21d_count_rule_and_pass_certification():
+    """새 형상 셋: MC 점 수는 E21 격자족 45개 평균 점수, 감사 격자는 (24 + 6j, 12, 12) 가운데 인증(제작해 네 장, 1e-6)을 통과하는
+    가장 작은 것이다 — 바로 앞 후보 (30, 12, 12)는 통과하지 못한다."""
+    import itertools
+    from eigen_benchmark.problems import p5_block as p5
+    mean = lambda g: np.mean([len(p5._tensor_grid(gr, g)[1]) for gr in itertools.product(*run.E21_FAMILY_AXES)])
+    worst = lambda grid, g: max(max(f["err_a"], f["err_b"]) for f in p5._field_errors(grid, (96, 40, 24), g,
+                                                                                        p5.AUDIT_FIELDS))
+    for s_, g in run.E36_GEOMETRY.items():
+        assert round(mean(g)) == run.E36_MC_POINTS[s_]
+        assert worst(run.E36_AUDIT_GRID[s_], g) < 1e-6 < worst((30, 12, 12), g)
+
+
+def test_e36_runs_check_their_inputs(tmp_path, monkeypatch):
+    import json
+    got = {}
+    monkeypatch.setattr(run, "grid_v2", lambda **kw: got.update(kw) or {"verdicts": None})
+    d = str(tmp_path)
+    with pytest.raises(FileNotFoundError):          # τ가 먼저다
+        run.e36_run("lb04", "minus", 1, outdir=d)
+    (tmp_path / "manifest_p5_tau_e21_lbracket.json").write_text(json.dumps({"tau": 10.0}))
+    monkeypatch.setattr(run, "_reference", lambda d_, name="p5_reference": {m: {} for m in range(1, 11)})
+    run.e36_run("lb04", "minus", 1, outdir=d, device="cpu")
+    assert got["tag"] == "e36_lb04_m1" and got["tau"] == 10.0 and "stage_from" not in got
+    with pytest.raises(FileNotFoundError):          # 같은 계열의 앞 단계 망이 먼저다
+        run.e36_run("lb04", "minus", 2, outdir=d, device="cpu")
+    (tmp_path / "p5_params_e36_lb04_m1.npz").write_bytes(b"")
+    run.e36_run("lb04", "minus", 2, outdir=d, device="cpu")
+    assert got["stage_from"]["npz"] == str(tmp_path / "p5_params_e36_lb04_m1.npz") and got["n_modes"] == 2
+    run.e36_ps_run("lb045", outdir=d, device="cpu")
+    assert got["tag"] == "e36_lb045_ps" and got["n_modes"] == 7
+    monkeypatch.setattr(run, "_reference", lambda d_, name="p5_reference": {m: {} for m in range(1, 7)})
+    with pytest.raises(ValueError):                 # 대조군의 단계 7을 채점할 참조가 없다
+        run.e36_ps_run("lb045", outdir=d, device="cpu")
+
+
+# ── E38 — 계열 경계의 독립점 B/2 → B0(사전규정 2026-12-11-p5-e38-prespecification.md) ─────────────
+
+def test_e38_settings_change_only_points_tag_chain_and_ladder_chunk_from_e36():
+    """E36 계열 단계 설정에서 태그(e38_*), 쌍 표본 점 수(2 × 첫 통과 B0 — 독립점 B0), 앞 단계(같은 E38 사슬), 사다리 묶음
+    (50,000점)만 바꾼다. 초기 망·학습 일정·감사·사다리 격자·시드 수·계열·사영은 E36과 같다."""
+    assert run.E38_STRUCTURES == ("lb04", "lb05", "lb055h12") and run.E38_LADDER_CHUNK == 50_000
+    for s_, B0 in (("lb04", 1210), ("lb05", 1269), ("lb055h12", 1318)):
+        assert run.e36_base(s_)["mc_points"] == B0
+        for c in run.E36_SECTORS:
+            for k in (1, 2, 4):
+                old, new = run.e36_settings(s_, c, k), run.e38_settings(s_, c, k)
+                assert {a for a in set(old) | set(new) if old.get(a) != new.get(a)} <= {
+                    "tag", "mc_points", "stage_from", "ladder_chunk"}
+                assert new["tag"] == run.e38_tag(s_, c, k) == f"e38_{s_}_{c[0]}{k}"
+                assert new["mc_points"] == 2 * B0 and new["ladder_chunk"] == 50_000 and "ladder_chunk" not in old
+                assert new["mc_paired"] is True and new["sector"] == c and new["n_modes"] == k
+                if k == 1:
+                    assert "stage_from" not in new
+                    continue
+                prev = f"e38_{s_}_{c[0]}{k - 1}"
+                f_old, f_new = old["stage_from"], new["stage_from"]
+                assert f_new["tag"] == prev and f_new["npz"].endswith(f"p5_params_{prev}.npz")
+                assert ({a: b for a, b in f_new.items() if a not in ("tag", "npz")}
+                        == {a: b for a, b in f_old.items() if a not in ("tag", "npz")})
+    assert run.e38_settings("lb055h12", "plus", 1)["n_seeds"] == 10
+    assert run.e38_settings("lb04", "minus", 1)["n_seeds"] is None
+    assert run.e38_settings("lb05", "minus", 2, data_dir="/x")["stage_from"]["npz"] == "/x/p5_params_e38_lb05_m1.npz"
+    for bad in (lambda: run.e38_settings("lb045", "minus", 1), lambda: run.e38_settings("lb04", "minus", 7),
+                lambda: run.e38_settings("lb04", "even", 1), lambda: run.e38_tag("lb060h12", "plus", 1)):
+        with pytest.raises(ValueError):
+            bad()
+
+
+def test_e38_runs_check_their_inputs(tmp_path, monkeypatch):
+    import json
+    got = {}
+    monkeypatch.setattr(run, "grid_v2", lambda **kw: got.update(kw) or {"verdicts": None})
+    d = str(tmp_path)
+    with pytest.raises(FileNotFoundError):          # τ가 먼저다
+        run.e38_run("lb05", "minus", 1, outdir=d)
+    (tmp_path / "manifest_p5_tau_e21_lbracket.json").write_text(json.dumps({"tau": 10.0}))
+    monkeypatch.setattr(run, "_reference", lambda d_, name="p5_reference": {m: {} for m in range(1, 11)})
+    run.e38_run("lb05", "minus", 1, outdir=d, device="cpu")
+    assert got["tag"] == "e38_lb05_m1" and got["tau"] == 10.0 and got["mc_points"] == 2538
+    assert got["ladder_chunk"] == 50_000 and "stage_from" not in got
+    (tmp_path / "p5_params_e36_lb05_m1.npz").write_bytes(b"")     # E36의 망은 E38 단계 2의 앞 단계가 아니다
+    with pytest.raises(FileNotFoundError):
+        run.e38_run("lb05", "minus", 2, outdir=d, device="cpu")
+    (tmp_path / "p5_params_e38_lb05_m1.npz").write_bytes(b"")
+    run.e38_run("lb05", "minus", 2, outdir=d, device="cpu")
+    assert got["stage_from"]["npz"] == str(tmp_path / "p5_params_e38_lb05_m1.npz") and got["n_modes"] == 2
+    monkeypatch.setattr(run, "_reference", lambda d_, name="p5_reference": {m: {} for m in range(1, 7)})
+    with pytest.raises(ValueError):                 # 합친 자리의 계열 판독에 쓰는 참조 모드 1–7이 없다
+        run.e38_run("lb05", "minus", 1, outdir=d, device="cpu")
+
+
+# ── E39 — 계열 경계 앞 자리의 남은 e_λ(사전규정 2026-12-16-p5-e39-prespecification.md) ─────────────────────
+
+def test_e39_settings_change_one_thing_each_from_e38():
+    """ext = m1을 40,000회(감소 시점 6,666·13,332·19,998회 — E38 StepLR이 감소한 시점), reinit = m1의 초기화 난수만(+3900),
+    prop = m2의 저장 m1만 ext의 망(앞 단계가 넘기는 난수는 E38과 같은 20,000회분이라 m2의 초기 망·표본열이 E38 m2와 같다)."""
+    assert run.E39_STRUCTURES == ("lb04", "lb05") and run.E39_ARMS == ("ext", "reinit", "prop")
+    assert run.E39_EXT_MILESTONES == (6666, 13332, 19998) and run.E39_EXT_ITERS == 40000
+    assert run.E39_REINIT_OFFSET == 3900 and run.E39_TARGET_SEEDS == (12, 18)
+
+    def diff(a, b):
+        return {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+    for s_ in run.E39_STRUCTURES:
+        m1, m2 = run.e38_settings(s_, "minus", 1, data_dir="/x"), run.e38_settings(s_, "minus", 2, data_dir="/x")
+        ext, rei, prop = (run.e39_settings(s_, a, data_dir="/x") for a in run.E39_ARMS)
+        assert [ext["tag"], rei["tag"], prop["tag"]] == [f"e39_{s_}_m1ext", f"e39_{s_}_m1reinit", f"e39_{s_}_m2prop"]
+        assert diff(m1, ext) == {"tag", "iters", "lr_milestones"} and ext["iters"] == 40000
+        assert list(ext["lr_milestones"]) == [6666, 13332, 19998]
+        assert diff(m1, rei) == {"tag", "init_seed_offset"} and rei["init_seed_offset"] == 3900
+        assert diff(m2, prop) == {"tag", "stage_from"}
+        f_old, f_new = m2["stage_from"], prop["stage_from"]
+        assert f_new["tag"] == f"e39_{s_}_m1ext" and f_new["npz"] == f"/x/p5_params_e39_{s_}_m1ext.npz"
+        assert ({a: b for a, b in f_new.items() if a not in ("tag", "npz")}
+                == {a: b for a, b in f_old.items() if a not in ("tag", "npz")})
+        assert f_new["iters"] == run.GRID_ITERS and f_new["n_stored"] == 1
+    for bad in (lambda: run.e39_settings("lb055h12", "ext"), lambda: run.e39_tag("lb04", "long"),
+                lambda: run.e39_tag("lb045", "reinit")):
+        with pytest.raises(ValueError):
+            bad()
+
+
+def test_e39_ext_schedule_repeats_the_e38_learning_rates_for_the_first_20000_steps():
+    """학습 루프처럼 걸음마다 opt.step() 뒤 sched.step()을 부를 때, ext의 MultiStepLR 학습률 열이 E38의 StepLR(주기
+    20,000 // 3, γ 0.4)과 앞 20,000걸음에서 같고, 그 뒤 20,000걸음은 마지막 값 2e-3 × 0.4³에 머문다."""
+    pytest.importorskip("torch")
+    import torch
+
+    def lrs(make, n):
+        p = torch.nn.Parameter(torch.zeros(1))
+        opt = torch.optim.Adam([p], lr=2e-3)
+        sch = make(opt)
+        out = []
+        for _ in range(n):
+            out.append(opt.param_groups[0]["lr"])
+            p.grad = torch.zeros(1)
+            opt.step()
+            sch.step()
+        return out
+    a = lrs(lambda o: torch.optim.lr_scheduler.StepLR(o, step_size=max(run.GRID_ITERS // 3, 1), gamma=0.4),
+            run.GRID_ITERS)
+    b = lrs(lambda o: torch.optim.lr_scheduler.MultiStepLR(o, milestones=list(run.E39_EXT_MILESTONES), gamma=0.4),
+            run.E39_EXT_ITERS)
+    assert b[:run.GRID_ITERS] == a
+    assert max(abs(v - 2e-3 * 0.4 ** 3) for v in b[run.GRID_ITERS:]) < 1e-18
+
+
+def test_e39_runs_check_their_inputs(tmp_path, monkeypatch):
+    """ext·reinit는 E38 m1과 같은 입력(τ·참조), prop은 ext의 망 파일이 있어야 한다(E38 m1의 망으로는 돌지 않는다)."""
+    import json
+    got = {}
+    monkeypatch.setattr(run, "grid_v2", lambda **kw: got.update(kw) or {"verdicts": None})
+    d = str(tmp_path)
+    with pytest.raises(FileNotFoundError):          # τ가 먼저다
+        run.e39_run("lb04", "ext", outdir=d)
+    (tmp_path / "manifest_p5_tau_e21_lbracket.json").write_text(json.dumps({"tau": 10.0}))
+    monkeypatch.setattr(run, "_reference", lambda d_, name="p5_reference": {m: {} for m in range(1, 11)})
+    run.e39_run("lb04", "ext", outdir=d, device="cpu")
+    assert got["tag"] == "e39_lb04_m1ext" and got["iters"] == 40000 and got["mc_points"] == 2420
+    run.e39_run("lb05", "reinit", outdir=d, device="cpu")
+    assert got["tag"] == "e39_lb05_m1reinit" and got["init_seed_offset"] == 3900 and "stage_from" not in got
+    (tmp_path / "p5_params_e38_lb05_m1.npz").write_bytes(b"")
+    with pytest.raises(FileNotFoundError):
+        run.e39_run("lb05", "prop", outdir=d, device="cpu")
+    (tmp_path / "p5_params_e39_lb05_m1ext.npz").write_bytes(b"")
+    run.e39_run("lb05", "prop", outdir=d, device="cpu")
+    assert got["tag"] == "e39_lb05_m2prop" and got["n_modes"] == 2
+    assert got["stage_from"]["npz"] == str(tmp_path / "p5_params_e39_lb05_m1ext.npz")

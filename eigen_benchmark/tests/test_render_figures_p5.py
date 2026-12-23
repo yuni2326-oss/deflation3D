@@ -167,3 +167,221 @@ def test_algebra_band_holds_every_cell_with_a_residual_and_reads_c_from_the_mass
         z, y = float(r["leak_mean"]), float(r["ratio_mean"])
         if int(r["stage"]) >= 4 and z > figures_p5.ALGEBRA_BAND_ZETA:
             assert 1 - hi * z / (1 + z) - 1e-12 <= y <= 1 - lo * z / (1 + z) + 1e-12
+
+
+# ── 지금 원고의 그림(2026-11-24부터) ─────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("name", sorted(figures_p5.MANUSCRIPT))
+def test_every_manuscript_figure_writes_a_nonempty_png(tmp_path, name):
+    p = figures_p5.MANUSCRIPT[name](DATA_P5, str(tmp_path))
+    assert os.path.basename(p) == f"{name}.png" and os.path.getsize(p) > 5000
+    assert not os.path.exists(os.path.join(str(tmp_path), "p5_fig_ladder.png"))
+
+
+def test_the_zeta0_panel_reproduces_the_registered_chain_counts():
+    """그림 3(d)의 E33 점은 등록 판정(`docs/paper4-p5/e33/judge_chain.txt`)의 센 시드·정확 시드와 같아야 한다."""
+    pts = {(g, k): (a, n) for g, k, z, cls, a, n in figures_p5.e33_chain_points()}
+    assert pts == {("thick", 3): (20, 20), ("thick", 4): (20, 20), ("thick", 5): (17, 20), ("thick", 6): (17, 17),
+                   ("bilayer", 3): (20, 20), ("bilayer", 4): (20, 20), ("bilayer", 5): (10, 20),
+                   ("bilayer", 6): (0, 10)}
+    assert len(figures_p5.e33_calibration_points()) == 13
+
+
+def test_the_readouts_reproduce_the_first_pass_totals():
+    """그림 5의 수는 보충 표 S25와 같다: 여덟 구조 859 → 932 → 934(안정 921), 초기 구성 539 → 542."""
+    rows = {r[0]: r[1:] for r in figures_p5.m_readout_rows(DATA_P5)}
+    assert rows["Resampled configuration"] == (960, 859, 932, 934, 921)
+    assert rows["Initial configuration"] == (960, 539, 542, None, None)
+    assert rows["(iii) Clamped–clamped block"] == (120, 79, 116, 118, 118)
+
+
+def test_the_stage6_panel_reads_mode_8_in_every_seed_and_shows_the_median_seed():
+    """그림 1(c)(r8.2의 (d)): 재표본 구성의 단계 6 출력은 20 시드 모두 FEM 모드 8에 가장 가깝고, 다시 잰 감사 Λ는 기록과
+    같으며, 그린 시드는 모드 8과의 MAC이 시드 중앙값에 가장 가까운 시드다(`p5_exploit.median_seed`와 같은 규칙)."""
+    import csv
+    import json
+    import numpy as np
+    rows = figures_p5.stage6_rows(DATA_P5)
+    assert len(rows) == 20 and {r[2] for r in rows} == {8}
+    mac = np.array([r[3] for r in rows])
+    assert mac.min() > 0.98
+    with open(os.path.join(DATA_P5, "p5_exploit_e1_lbracket_stage6.csv"), encoding="utf-8") as f:
+        assert max(float(r["rel_dlam"]) for r in csv.DictReader(f)) < 1e-9
+    with open(os.path.join(DATA_P5, "manifest_p5_exploit_e1_lbracket_stage6.json"), encoding="utf-8") as f:
+        man = json.load(f)
+    assert man["show_seed"] == rows[int(np.argmin(np.abs(mac - np.median(mac))))][0]
+    assert man["target_mac"]["n_best"] == 20 and man["target"] == figures_p5.E1S6_FIG_TARGET
+
+
+def test_the_stage6_arrows_point_normal_to_the_plate_for_mode_6_and_in_the_plate_plane_for_the_output():
+    """그림 1(c)의 두 화살표 점(`E1S6_FIG_POINTS`)에서 FEM 모드 6은 판에 수직(z)으로, 단계 6 출력은 판의 평면 안에서
+    움직인다 — 캡션과 보충 Note S2의 수(z 성분 0.96·0.95 대 0.06·0.01)와 같다."""
+    import numpy as np
+    marks = figures_p5.stage6_marks(DATA_P5)
+    share = {k: [abs(u[2]) / np.linalg.norm(u) for _, u in v] for k, v in marks.items()}
+    assert [round(x, 2) for x in share[("fem", 6)]] == [0.96, 0.95]
+    assert [round(x, 2) for x in share[("network", 6)]] == [0.06, 0.01]
+    for (p, _), q in zip(marks[("fem", 6)], figures_p5.E1S6_FIG_POINTS):
+        assert np.allclose(p, q)
+
+
+def test_the_added_stage_panel_reads_the_registered_one_stage_run():
+    """그림 1(d)(r8.5): 단계 하나를 더한 실행(E29)에서 단계 7은 20 시드 모두 사다리 안정이고 단계 6을 울린다(하강 0.159–0.180);
+    단계 7은 18 시드에서 모드 6, 2 시드에서 모드 6·7의 섞임이다. 다시 만든 단계 6의 Λ는 그림 1(c)와 같고 단계 7의 Λ는 기록과
+    같다. 두 판독의 수는 표 3과 판독 요약(`p5_exploit_rr_e29.json`)의 수다: 정확 셀 100 → 118, 여섯 모드가 모두 정확한 시드
+    0 → 18, 울리지 않은 부정확 셀 20 → 2, 비용 1.27."""
+    import json
+    rows = figures_p5.stage7_rows(DATA_P5)
+    assert len(rows) == 20 and all(r["flag6"] for r in rows)
+    assert sorted(r["ident7"] for r in rows) == ["6"] * 18 + ["mixture"] * 2
+    assert all(r["mac7_m6"] >= 0.9 for r in rows if r["ident7"] == "6")
+    assert round(min(r["drop"] for r in rows), 3) == 0.159 and round(max(r["drop"] for r in rows), 3) == 0.180
+    with open(os.path.join(DATA_P5, "manifest_p5_exploit_e1_lbracket_stage7.json"), encoding="utf-8") as f:
+        man = json.load(f)
+    with open(os.path.join(DATA_P5, "manifest_p5_exploit_e1_lbracket_stage6.json"), encoding="utf-8") as f:
+        assert man["show_seed"] == json.load(f)["show_seed"] == 7
+    ck, sm = man["checks"], man["summary"]
+    assert ck["max_rel_dlam6_vs_stage6"] < 1e-12 and ck["max_rel_dlam7_record"] < 1e-9
+    assert ck["max_shape6_diff_vs_stage6"] < 1e-5 and ck["readouts_match_rr_summary"]
+    assert sm["flags_stage6"] == sm["stage7_stable"] == 20
+    assert sm["six_stages"] == {"accurate": 100, "all_accurate_seeds": 0, "silent": 20}
+    assert sm["seven_reordered"] == {"accurate": 118, "all_accurate_seeds": 18, "silent": 2}
+    assert f"{sm['cost_ratio']:.2f}" == "1.27"
+    r7 = [r for r in rows if r["seed"] == man["show_seed"]][0]
+    assert (round(r7["Lam7"], 3), round(r7["mac7_m6"], 3), round(r7["drop"], 3)) == (1.326, 0.937, 0.170)
+
+
+def test_the_added_stage_arrows_point_normal_to_the_plate_like_mode_6():
+    """그림 1(d) 가운데 칸: (c)와 같은 두 점에서 단계 7 출력은 FEM 모드 6처럼 판에 수직(z)으로 움직인다(z 성분 0.97·0.92,
+    모드 6은 0.96·0.95) — 보충 Note S2의 수."""
+    import numpy as np
+    marks = figures_p5.stage7_marks(DATA_P5)
+    assert list(marks) == [("network", 7)]
+    assert [round(abs(u[2]) / np.linalg.norm(u), 2) for _, u in marks[("network", 7)]] == [0.97, 0.92]
+    for (p, _), q in zip(marks[("network", 7)], figures_p5.E1S6_FIG_POINTS):
+        assert np.allclose(p, q)
+
+
+def test_the_panel_a_overlays_the_resampled_audit_values_of_the_same_seeds():
+    """그림 1(a)(r8.5)의 마름모: 재표본 구성(그림 1(c)의 실행)에서 같은 20 시드의 모드 4는 모두 정확하고, 감사 고유값은
+    λ₄의 1.018–1.030배, 감사/훈련 비의 중앙값은 1.07이다(초기 구성은 107)."""
+    import json
+    import numpy as np
+    from eigen_benchmark.drivers import p5_stats as st
+    with open(os.path.join(DATA_P5, "manifest_p5_exploit_e1_lbracket_stage6.json"), encoding="utf-8") as f:
+        tag = json.load(f)["tag"]
+    rs = [r for r in figures_p5._jsonl(DATA_P5, f"p5_neural_{tag}_records.jsonl") if r["mode"] == 4]
+    ini = [r for r in figures_p5._jsonl(DATA_P5, f"p5_neural_{figures_p5.E1_FIG_TAG}_records.jsonl") if r["mode"] == 4]
+    assert sorted(r["seed"] for r in rs) == sorted(r["seed"] for r in ini) == list(range(20))
+    assert all(r["outcome"] == "correct" and st.accurate(r) for r in rs)
+    assert not any(st.accurate(r) or r["outcome"] == "correct" for r in ini)
+    q = [r["Lam"] / r["Lam_ref"] for r in rs]
+    assert 1.0 < min(q) and round(max(q), 3) <= 1.030
+    assert f"{np.median([r['Lam'] / r['Lam_train'] for r in rs]):.2f}" == "1.07"
+    assert f"{np.median([r['Lam'] / r['Lam_train'] for r in ini]):.0f}" == "107"
+
+
+# ── 계열 그림(2026-12-17) ─────────────────────────────────────────────────
+
+def test_sector_figure_reads_the_reference_free_selection_margins_of_section_6_2():
+    """그림 5(a)(b): E35 단계 6 후보(표 4의 다섯 조건, 20시드씩). minus가 40시드 모두 plus보다 낮고, 기준 없는 선택의 여유
+    (Λ_p − Λ_m)/Λ_m이 6.2절의 19.7–21.9%(L-브래킷)·1.15–2.84%(held-out L-브래킷)이며, 참조는 E35 결과 문서의 값이다."""
+    np = pytest.importorskip("numpy")
+    c = figures_p5.e35_stage6_candidates(DATA_P5)
+    assert list(c) == ["lb05", "lb04"]
+    assert [round(c["lb05"]["lam"][k], 4) for k in (6, 8)] == [1.2879, 1.5738]
+    assert [round(c["lb04"]["lam"][k], 4) for k in (6, 7)] == [1.6321, 1.6801]
+    for s, (lo, hi), fmt in (("lb05", ("19.7", "21.9"), "{:.1f}"), ("lb04", ("1.15", "2.84"), "{:.2f}")):
+        assert sorted(c[s]["conds"]) == sorted(k for k, *_ in figures_p5.SECTOR_FIG_CONDS)
+        assert all(sorted(v) == list(range(20)) for v in c[s]["conds"].values())
+        m = np.array([c[s]["margin"][sd] for sd in range(20)])
+        assert (m > 0).all()
+        assert (fmt.format(100 * m.min()), fmt.format(100 * m.max())) == (lo, hi)
+
+
+def test_sector_figure_reads_the_merge_order_of_section_6_4():
+    """그림 5(c): held-out L-브래킷 SF-2B(E38) 20시드에서 mode 6·7에 선 후보의 부호 있는 오차 Δ = Λ − λ. 시드 3만 식 (14)를
+    어겨 순서가 뒤집혔고, 모든 시드에서 Δ6 > Δ7이며, 상대 감사 여유는 0.11–2.60%다. 6.4절의 수(+0.06649, +0.01654, 0.04995,
+    0.04801, 0.00194)는 본문에 적은 다섯 자리 고유값(1.69861, 1.69667, 1.63212, 1.68013)끼리의 차다 — 정확값으로는 Δ7
+    0.0165485, 차 0.0499429, 간격 0.0480043(넘은 폭 0.00194는 같다)."""
+    o = figures_p5.e38_merge_order(DATA_P5)
+    assert o["seeds"] == list(range(20))
+    assert set(o["sectors"].values()) == {("minus", 4, "plus", 3)}
+    lam6, lam7 = round(o["lam"][6], 5), round(o["lam"][7], 5)
+    L6, L7 = round(o["d6"][3] + o["lam"][6], 5), round(o["d7"][3] + o["lam"][7], 5)
+    assert (L6, L7, lam6, lam7) == (1.69861, 1.69667, 1.63212, 1.68013)
+    assert [round(v, 5) for v in (L6 - lam6, L7 - lam7, (L6 - lam6) - (L7 - lam7), lam7 - lam6)] == \
+        [0.06649, 0.01654, 0.04995, 0.04801]
+    assert round(o["d6"][3] - o["d7"][3] - o["gap"], 5) == 0.00194
+    assert f"{100 * o['gap'] / o['lam'][6]:.2f}" == "2.94"
+    assert o["reversed"] == [3]
+    assert all(o["d6"][s] > o["d7"][s] for s in o["seeds"])
+    marg = [o["margin"][s] for s in o["seeds"]]
+    assert (f"{100 * min(marg):.2f}", f"{100 * max(marg):.2f}") == ("0.11", "2.60")
+
+
+# ── 2026-12-22 — 그림 안의 제목은 캡션으로, 기호는 본문 정의와 같게 ─────────────────
+
+def _drawn(monkeypatch, name):
+    """저장 직전의 그림 — 파일을 쓰지 않고 그림 안의 글자를 읽는다."""
+    got = {}
+
+    def keep(fig, outdir, fname):
+        got["fig"] = fig
+        return fname
+    monkeypatch.setattr(figures_p5, "_save", keep)
+    figures_p5.MANUSCRIPT[name](DATA_P5, "unused")
+    return got["fig"]
+
+
+def _words(fig):
+    import matplotlib.text as mtext
+    return [t.get_text() for t in fig.findobj(mtext.Text) if t.get_text().strip()]
+
+
+@pytest.mark.parametrize("name, letters", [("p5m_fig_two_failures", "abcd"), ("p5m_fig_algebra", "abcd"),
+                                           ("p5m_fig_sectors", "abc"), ("p5m_fig_order_check", "ab")])
+def test_manuscript_panels_carry_a_bold_letter_instead_of_a_title(monkeypatch, name, letters):
+    """그림 안에 제목·캡션을 넣지 않고 칸은 소문자 글자로 부른다."""
+    fig = _drawn(monkeypatch, name)
+    titles = [t for ax in fig.axes for t in (ax.title, ax._left_title, ax._right_title) if t.get_text()]
+    assert sorted(t.get_text() for t in titles) == list(letters)
+    assert all(t.get_fontweight() == "bold" for t in titles)
+    assert not any(f"({c})" in w for w in _words(fig) for c in "abcd")
+
+
+def test_manuscript_figure_labels_follow_the_definitions_of_the_text(monkeypatch):
+    """드리프트는 비대각 성분의 최댓값 max_{i≠j}|C_ij|(식 (5) 뒤), 그림 3b 띠의 계수는 셀 평균에서 얻은 c_eff(4.2절), 울림은
+    t보다 큰 하강에만(알고리즘 1), 감사 격자는 학습 손실에만 쓰지 않는다(식 (3)의 저장 격자이기도 하다, 2.2절)."""
+    a = "\n".join(_words(_drawn(monkeypatch, "p5m_fig_algebra")))
+    assert "max|C|" not in a and "i≠j" in a
+    assert "\\rm eff" in a and "\\rm res" not in a
+    o = "\n".join(_words(_drawn(monkeypatch, "p5m_fig_order_check")))
+    assert "≤ t:\nnot flagged" in o and "below t" not in o
+    p = "\n".join(_words(_drawn(monkeypatch, "p5m_fig_pipeline")))
+    assert "never used for training" not in p and "not used in the training loss" in p
+    assert "Raw output" in p
+
+
+# ── 2026-12-22 — 그림 해상도 ──────────────────────────────────────────
+
+def _png_size(path):
+    """PNG 머리에서 읽은 (가로 화소, 세로 화소, 가로 dpi, 세로 dpi)."""
+    import struct
+    with open(path, "rb") as f:
+        data = f.read()
+    w, h = struct.unpack(">II", data[16:24])
+    i = data.index(b"pHYs") + 4
+    x, y, unit = struct.unpack(">IIB", data[i:i + 9])
+    assert unit == 1                        # 1 m당 화소
+    return w, h, 0.0254 * x, 0.0254 * y
+
+
+@pytest.mark.parametrize("name", sorted(figures_p5.PLACED_WIDTH_IN))
+def test_manuscript_figures_reach_600_dpi_at_the_width_they_are_placed(tmp_path, name):
+    """그림의 하한(combination art, 600 dpi)을 파일에 적힌 dpi와 원고에 놓인 폭 모두에서 넘는다. 여백을 잘라 저장하므로 파일의
+    폭이 놓이는 폭보다 좁을 수 있고(그림 2: 6.12 in → 6.85 in), 그때는 파일의 dpi가 600이어도 원고에서는 모자란다."""
+    fn = figures_p5.MANUSCRIPT.get(name) or figures_p5.ALL[name]
+    w, _, xdpi, ydpi = _png_size(fn(DATA_P5, str(tmp_path)))
+    assert min(xdpi, ydpi) >= 600
+    assert w / figures_p5.PLACED_WIDTH_IN[name] >= 600

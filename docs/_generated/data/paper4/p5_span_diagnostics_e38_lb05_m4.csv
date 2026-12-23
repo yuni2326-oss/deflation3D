@@ -1,0 +1,2 @@
+arm,condition,stage_mode,n_seeds,iters,n_seeds_summarized,k,kappa_gram,kappa_gram_times_eps,dev_identity,max_offdiag,absc_12,absc_13,absc_23,lam_min_normalized,qr_orth_defect,n_dropped,dtype,measure_dtype,span_finite_frac,eps_machine,rank_1e10,rank_1e12,rank_1e16,gram_solve_finite_frac
+p5_neural_3d[exact projection],mc,4,20,20000,20,3,197.12631193048117,4.3770834052932176e-14,1.815396827094161,0.9857425748038517,0.86112965804702,0.9846862810340928,0.8757076761544805,0.013472994275277308,8.083853766657899e-16,0,float64,float64,1.0,2.220446049250313e-16,3,3,3,1.0

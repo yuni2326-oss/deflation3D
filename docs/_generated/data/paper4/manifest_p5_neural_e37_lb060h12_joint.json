@@ -1,0 +1,98 @@
+{
+  "git_sha": "a79472f33fadac8b616b5dfd40ff5b261efeea33",
+  "git_branch": "unknown",
+  "git_dirty": true,
+  "timestamp_utc": "2026-12-11T01:15:09.692544+00:00",
+  "python": "3.12.3",
+  "numpy": "2.1.0",
+  "scipy": "1.17.1",
+  "mpmath": "1.3.0",
+  "platform": "Linux 6.17.0-1021-nvidia aarch64",
+  "precision": "fp64 + mpmath dps=50",
+  "driver": "run_p5_joint.joint_v2",
+  "quick": false,
+  "tag": "e37_lb060h12_joint",
+  "launch": {
+    "git_sha": "a79472f33fadac8b616b5dfd40ff5b261efeea33",
+    "git_dirty": false,
+    "timestamp_utc": "2026-12-10T19:08:34.537906+00:00"
+  },
+  "prespecification": "docs/paper4-p5/2026-12-07-p5-e37-prespecification.md",
+  "geometry": {
+    "kind": "L",
+    "L": 1.0,
+    "b": 0.2,
+    "h": 0.12,
+    "a": 0.6,
+    "E": 1.0,
+    "rho": 1.0,
+    "nu": 0.29
+  },
+  "bc": "clamped_x0",
+  "reference": "p5_reference_e36_lb060h12",
+  "reference_level": [
+    80,
+    16,
+    8
+  ],
+  "input_scaling": "raw",
+  "mc_points": 1347,
+  "mc_resample_every": 1,
+  "train_grid": "uniform Monte Carlo, 1347 points, redrawn every 1 iterations",
+  "n_modes": 6,
+  "n_seeds": 10,
+  "iters": 20000,
+  "architecture": [
+    128,
+    5
+  ],
+  "audit_grid": [
+    36,
+    12,
+    12
+  ],
+  "check_grids": [
+    [
+      36,
+      12,
+      12
+    ],
+    [
+      48,
+      16,
+      16
+    ],
+    [
+      72,
+      24,
+      24
+    ],
+    [
+      96,
+      32,
+      32
+    ]
+  ],
+  "seconds": 21654.539826575958,
+  "tau": 10.0,
+  "rayleigh_tol": 1e-06,
+  "classification_order": [
+    "invalid_quadrature",
+    "correct",
+    "lower_mode_basin",
+    "spurious",
+    "non_converged"
+  ],
+  "scoring": "position r = r-th Ritz value on the audit grid; matched mode = largest mass MAC over reference modes 1..n_modes; e_lambda against reference mode r; 'mac_ref' over all reference modes",
+  "disclosure": {
+    "width": 128,
+    "depth": 5,
+    "activation": "tanh",
+    "n_params_per_seed": 66947,
+    "n_seeds": 10,
+    "ansatz": "u = x * N(x,y,z); the clamped face x = 0 is satisfied exactly by construction, not by a penalty",
+    "n_networks_per_seed": 6,
+    "objective": "trace of the current-quadrature Rayleigh-Ritz pencil, tr(M^-1 A), with all networks of a seed trained jointly; modes are the Ritz vectors on the audit grid; no stored stages and no projection"
+  },
+  "save_hist": true
+}

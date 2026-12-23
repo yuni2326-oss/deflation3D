@@ -1335,6 +1335,568 @@ def _stable(rec, tol: float = E27_LADDER_TOL) -> bool:
     return v is not None and np.isfinite(v) and v <= tol
 
 
+# E35 — 두께 중앙면 반사 계열로 L-bracket 단계 6을 다시 푼다(사전규정 2026-12-06-p5-e35-prespecification.md).
+# 판정량: 단계 6 출력이 mode 6에 게이트 없이 정확하고(대응 모드 6, MAC ≥ 0.9, e_λ ≤ 0.05) 사다리 안정(꼬리 폭 ≤ 10⁻³)인 시드 수.
+# 기준 없는 선택은 E27 규칙(m·p 두 후보)이다. 파일럿(5시드) lb04 m ≥ 3이면 본실행, 본실행(20시드) m은 ≥ 15 S1, 5–14 S2, ≤ 4 S3.
+E35_TARGET = 6
+E35_CONDS = ("m", "p", "mq", "q")
+E35_PILOT_GO = 3
+E35_RULES = ((15, "S1"), (5, "S2"), (0, "S3"))
+
+
+def e35_ok(rec) -> bool:
+    """게이트 없이 정확하고 사다리 안정."""
+    return accurate(rec) and _stable(rec)
+
+
+def e35_select(cands):
+    """E27 규칙 — 사다리 안정인 후보 가운데 감사 Λ가 가장 낮은 것, 없으면 전 후보 가운데 가장 낮은 것(동률은 후보 순서)."""
+    pool = [r for r in cands if _stable(r)] or list(cands)
+    return min(pool, key=lambda r: r["Lam"])
+
+
+def e35_summary(recs: dict) -> dict:
+    """한 형상의 조건 이름 → 그 실행의 기록. 단계 6만 읽는다. 참조를 읽는 것은 채점(정확·대응 모드)뿐이고 선택 규칙은 읽지 않는다."""
+    out = {"target": E35_TARGET, "conditions": {}}
+    by = {}
+    for c, rs in recs.items():
+        r6 = sorted((r for r in rs if r["mode"] == E35_TARGET), key=lambda r: r["seed"])
+        by[c] = {int(r["seed"]): r for r in r6}
+        best = [int(r.get("best_ref_mode", r["matched_mode"])) for r in r6]
+        par = [float(r["parity"]) for r in r6 if r.get("parity") is not None]
+        out["conditions"][c] = {
+            "n": len(r6), "accurate_stable": int(sum(e35_ok(r) for r in r6)),
+            "accurate": int(sum(accurate(r) for r in r6)), "stable": int(sum(_stable(r) for r in r6)),
+            "best_ref_mode_counts": {str(k): best.count(k) for k in sorted(set(best))},
+            "Lam_median": float(np.median([r["Lam"] for r in r6])) if r6 else None,
+            "Lam_min": float(min(r["Lam"] for r in r6)) if r6 else None,
+            "Lam_max": float(max(r["Lam"] for r in r6)) if r6 else None,
+            "parity_median": float(np.median(par)) if par else None,
+            "parity_min_abs": float(np.min(np.abs(par))) if par else None}
+    if "m" in by and "p" in by:
+        seeds = sorted(set(by["m"]) & set(by["p"]))
+        sel = {s: e35_select([by["m"][s], by["p"][s]]) for s in seeds}
+        m_ok = [s for s in seeds if e35_ok(by["m"][s])]
+        out["frontier"] = {"n": len(seeds), "accurate_stable": int(sum(e35_ok(sel[s]) for s in seeds)),
+                           "chose_m": int(sum(sel[s] is by["m"][s] for s in seeds)),
+                           "m_accurate_stable": len(m_ok),
+                           "p_above_m_where_m_ok": int(sum(by["p"][s]["Lam"] > by["m"][s]["Lam"] for s in m_ok)),
+                           "rule": E27_RULE}
+    if "m" in out["conditions"]:
+        k, n = out["conditions"]["m"]["accurate_stable"], out["conditions"]["m"]["n"]
+        out["m_rule"] = (("pilot_go" if k >= E35_PILOT_GO else "pilot_stop") if n == 5 else
+                         next(lab for lo, lab in E35_RULES if k >= lo) if n == 20 else None)
+    return out
+
+
+def e35_records(data_dir: str, structure: str, n_seeds: int | None = None) -> dict:
+    """그 형상의 E35 실행 가운데 기록이 있는 조건만 읽는다(태그는 `run_p5_neural.e35_tag`)."""
+    from .run_p5_neural import e35_tag
+    out = {}
+    for c in E35_CONDS:
+        tag = e35_tag(structure, c, n_seeds)
+        if os.path.exists(os.path.join(data_dir, f"p5_neural_{tag}_records.jsonl")):
+            out[c] = load(data_dir, tag)
+    return out
+
+
+def e35_verdict(data_dir: str, n_seeds: int | None = None, outdir: str | None = None) -> dict:
+    """두 형상의 요약을 `p5_e35_summary[_n5].json`과 manifest로 남긴다."""
+    from . import manifest
+    res = {s: e35_summary(e35_records(data_dir, s, n_seeds)) for s in ("lb05", "lb04")}
+    d = data_dir if outdir is None else outdir
+    suf = "" if n_seeds is None else f"_n{int(n_seeds)}"
+    manifest.write_json(os.path.join(d, f"p5_e35_summary{suf}.json"), res)
+    manifest.write_json(os.path.join(d, f"manifest_p5_e35_summary{suf}.json"), manifest.build({
+        "driver": "p5_stats.e35_verdict", "n_seeds": n_seeds,
+        "prespecification": "docs/paper4-p5/2026-12-06-p5-e35-prespecification.md",
+        "accurate": "gate-free: matched mode 6, MAC >= 0.9, e_lambda <= 0.05; stable: ladder tail spread <= 1e-3",
+        "selection": E27_RULE, "pilot_go": E35_PILOT_GO, "rules": [list(r) for r in E35_RULES]}))
+    return res
+
+
+# E36 — 반사 계열의 경계를 단계 1부터(사전규정 2026-12-07-p5-e36-prespecification.md). 두 계열의 순차 풀이를 한 단계씩 잇고,
+# 어느 계열을 더 풀지와 최종 모드 순서를 감사 Λ만으로 정한다(참조는 채점에만 읽는다).
+E36_M = 6
+E36_SECTORS = ("minus", "plus")
+E36_RULE = ("per seed, the latest stage of each reflection sector is that sector's head; while the seed holds fewer than "
+            "m + 1 candidates, the sector whose head has the lower audit eigenvalue is solved for one more stage (lazy "
+            "merge of two sorted sequences); a round extends every sector that some seed asks for, and the final "
+            "spectrum of a seed is its m candidates of lowest audit eigenvalue over both sectors; no reference is read")
+
+
+def _lam_of(rec) -> float:
+    v = rec.get("Lam")
+    return float(v) if v is not None and np.isfinite(v) else float("inf")
+
+
+def e36_next(cands: dict, m: int = E36_M, max_depth: int = E36_M) -> dict:
+    """cands = {계열: [단계 1 실행의 시드별 기록, 단계 2 …]}. 다음 라운드에 한 단계씩 더 풀 계열들(`extend`).
+
+    두 계열에 단계가 하나도 없으면 없는 계열부터 푼다. 시드마다 후보가 m + 1개 이상이면 끝이다(합친 앞 m개가 정해진다: 각 계열
+    안에서 다음 단계의 Λ는 그 계열 머리보다 낮지 않다는 순차 풀이의 전제). 아니면 시드마다 머리가 낮은 계열을 고르고, 어느
+    시드라도 고른 계열은 모두 한 단계 더 푼다. 계열 깊이가 `max_depth`에 닿으면 더 풀지 않고 `capped`에 남긴다."""
+    depth = {c: len(cands.get(c, [])) for c in E36_SECTORS}
+    total = sum(depth.values())
+    if min(depth.values()) == 0:
+        return {"extend": [c for c in E36_SECTORS if depth[c] == 0], "done": False, "total": total,
+                "depth": depth, "per_seed": {}, "capped": []}
+    if total >= m + 1:
+        return {"extend": [], "done": True, "total": total, "depth": depth, "per_seed": {}, "capped": []}
+    last = {c: {int(r["seed"]): r for r in cands[c][-1]} for c in E36_SECTORS}
+    if set(last["minus"]) != set(last["plus"]) or not last["minus"]:
+        raise ValueError("두 계열의 시드가 다르거나 비어 있다")
+    per = {s_: min(E36_SECTORS, key=lambda c: (_lam_of(last[c][s_]), E36_SECTORS.index(c)))
+           for s_ in sorted(last["minus"])}
+    want = [c for c in E36_SECTORS if c in per.values()]
+    ext = [c for c in want if depth[c] < max_depth]
+    return {"extend": ext, "done": not ext, "total": total, "depth": depth, "per_seed": per,
+            "capped": [c for c in want if depth[c] >= max_depth]}
+
+
+def e36_merge(cands: dict, m: int = E36_M) -> dict:
+    """시드 → 두 계열의 후보 전부를 감사 Λ 오름차순으로 놓은 앞 m개 [(계열, 계열 안 단계, 기록)]."""
+    by = {c: [{int(r["seed"]): r for r in st} for st in cands[c]] for c in E36_SECTORS}
+    seeds = sorted(by["minus"][0])
+    out = {}
+    for s_ in seeds:
+        allc = [(c, j + 1, by[c][j][s_]) for c in E36_SECTORS for j in range(len(by[c]))]
+        allc.sort(key=lambda t: (_lam_of(t[2]), E36_SECTORS.index(t[0]), t[1]))
+        out[s_] = allc[:m]
+    return out
+
+
+def e36_position_ok(rec, i: int, lam_ref: dict, mac_min: float = 0.9, elam_max: float = 0.05) -> bool:
+    """자리 i(1부터)의 후보가 FEM 모드 i에 게이트 없이 정확한가 — MAC ≥ 0.9, e_λ ≤ 0.05, 하한 아래(구적 인공물)가 아님.
+    `mac_ref`가 있으면 그것을, 없으면 기록의 최대 MAC 모드(`matched_mode`·`mac`)를 쓴다(질량 정규 모드에서 MAC ≥ 0.9인 모드는
+    많아야 하나라 같은 판정이다)."""
+    import math
+    if rec["outcome"] == "invalid_quadrature":
+        return False
+    mr = rec.get("mac_ref")
+    mac = (float(mr[i - 1]) if mr is not None and len(mr) >= i else
+           float(rec["mac"]) if int(rec["matched_mode"]) == int(i) else 0.0)
+    lam, ref = float(rec["Lam"]), float(lam_ref[int(i)])
+    e = abs(lam - ref) / ref if math.isfinite(lam) else float("nan")
+    return mac >= mac_min and math.isfinite(e) and e <= elam_max
+
+
+def _e36_positions(seq: dict, lam_ref: dict, m: int) -> dict:
+    """시드 → 자리 1..m의 (정확, 정확·안정) 목록. seq = 시드 → 자리 순 기록 목록."""
+    return {s_: [(e36_position_ok(r, i + 1, lam_ref), e36_position_ok(r, i + 1, lam_ref) and _stable(r))
+                 for i, r in enumerate(rs[:m])] for s_, rs in seq.items()}
+
+
+def _e36_counts(pos: dict, m: int) -> dict:
+    seeds = sorted(pos)
+    return {"n": len(seeds),
+            "accurate_by_position": {str(i + 1): int(sum(pos[s_][i][0] for s_ in seeds if len(pos[s_]) > i))
+                                     for i in range(m)},
+            "accurate_stable_by_position": {str(i + 1): int(sum(pos[s_][i][1] for s_ in seeds if len(pos[s_]) > i))
+                                            for i in range(m)},
+            "cells": len(seeds) * m,
+            "cells_accurate_stable": int(sum(p[1] for s_ in seeds for p in pos[s_])),
+            "complete_accurate": int(sum(len(pos[s_]) == m and all(p[0] for p in pos[s_]) for s_ in seeds)),
+            "complete_accurate_stable": int(sum(len(pos[s_]) == m and all(p[1] for p in pos[s_]) for s_ in seeds))}
+
+
+def _e36_complete(pos: dict, m: int) -> dict:
+    return {s_: bool(len(p) == m and all(x[1] for x in p)) for s_, p in pos.items()}
+
+
+def _e36_paired(a: dict, b: dict) -> dict:
+    """시드 짝 2 × 2 — a·b는 시드 → 완전(정확·안정) 여부."""
+    seeds = sorted(set(a) & set(b))
+    return {"n": len(seeds), "both": int(sum(a[s_] and b[s_] for s_ in seeds)),
+            "first_only": int(sum(a[s_] and not b[s_] for s_ in seeds)),
+            "second_only": int(sum(b[s_] and not a[s_] for s_ in seeds)),
+            "neither": int(sum(not a[s_] and not b[s_] for s_ in seeds))}
+
+
+def e36_summary(cands: dict, lam_ref: dict, m: int = E36_M, ps: list | None = None, stage_secs: dict | None = None) -> dict:
+    """한 형상의 판독. cands = 계열 → 단계별 기록 목록, ps = 일반 순차 풀이의 기록(단계 1..m+1, 새 형상만),
+    stage_secs = 실행 태그 → 학습 초(비용). 참조(`lam_ref`, `mac_ref`)는 채점에만 읽는다."""
+    merged = e36_merge(cands, m)
+    seq = {s_: [r for _, _, r in v] for s_, v in merged.items()}
+    pos = _e36_positions(seq, lam_ref, m)
+    par = [abs(float(r["parity"])) for v in merged.values() for _, _, r in v if r.get("parity") is not None]
+    strings = {}
+    for s_, v in merged.items():
+        key = "".join("-" if c == "minus" else "+" for c, _, _ in v)
+        strings[key] = strings.get(key, 0) + 1
+    best = {str(i + 1): {} for i in range(m)}
+    for v in merged.values():
+        for i, (_, _, r) in enumerate(v):
+            k = str(r.get("best_ref_mode", r["matched_mode"]))
+            best[str(i + 1)][k] = best[str(i + 1)].get(k, 0) + 1
+    nxt = e36_next(cands, m)
+    out = {"m": m, "sf": {**_e36_counts(pos, m), "depth": {c: len(cands[c]) for c in E36_SECTORS},
+                          "trainings": int(sum(len(cands[c]) for c in E36_SECTORS)), "rule_done": bool(nxt["done"]),
+                          "capped": nxt["capped"], "merged_sector_strings": strings,
+                          "best_ref_mode_by_position": best,
+                          "parity_min_abs": float(min(par)) if par else None, "rule": E36_RULE}}
+    sf_full = _e36_complete(pos, m)
+    if ps is not None:
+        by = {}
+        for r in ps:
+            by.setdefault(int(r["seed"]), {})[int(r["mode"])] = r
+        seeds = sorted(by)
+        std = {s_: [by[s_][k] for k in range(1, m + 1)] for s_ in seeds}
+        pos_std = _e36_positions(std, lam_ref, m)
+        # 단계 하나를 더 푼 일반 풀이를 감사 Λ로 정렬한 앞 m개(같은 학습 횟수의 대조, 원고의 재정렬)
+        srt = {s_: sorted((by[s_][k] for k in sorted(by[s_]) if k <= m + 1), key=_lam_of) for s_ in seeds}
+        pos_srt = _e36_positions(srt, lam_ref, m)
+        out["ps"] = {"standard": _e36_counts(pos_std, m), "sorted_plus_one": _e36_counts(pos_srt, m),
+                     "stages": int(max(max(v) for v in by.values())),
+                     "parity_by_stage": {str(k): [float(by[s_][k]["parity"]) for s_ in seeds
+                                                  if by[s_].get(k, {}).get("parity") is not None]
+                                         for k in range(1, m + 2)},
+                     "best_ref_mode_by_stage": {str(k): {str(b): int(sum(1 for s_ in seeds if k in by[s_] and
+                                                                        int(by[s_][k].get("best_ref_mode", -1)) == b))
+                                                         for b in sorted({int(by[s_][k].get("best_ref_mode", -1))
+                                                                          for s_ in seeds if k in by[s_]})}
+                                                for k in range(1, m + 2)}}
+        out["paired_complete"] = {"sf_vs_ps": _e36_paired(sf_full, _e36_complete(pos_std, m)),
+                                  "sf_vs_ps_sorted": _e36_paired(sf_full, _e36_complete(pos_srt, m))}
+    if stage_secs:
+        out["gpu_seconds"] = {k: float(v) for k, v in stage_secs.items()}
+    return out
+
+
+def e36_cands(data_dir: str, structure: str, tag_of=None) -> dict:
+    """그 형상의 계열 단계 기록 — 계열마다 단계 1부터 기록 파일이 있는 데까지(태그는 `run_p5_neural.e36_tag`).
+    E38: `tag_of`(형상, 계열, 단계 → 태그)를 주면 같은 꼴의 다른 사슬을 읽는다. 기본값이면 E36 사슬 그대로다."""
+    if tag_of is None:
+        from .run_p5_neural import e36_tag as tag_of
+    out = {}
+    for c in E36_SECTORS:
+        out[c] = []
+        k = 1
+        while os.path.exists(os.path.join(data_dir, f"p5_neural_{tag_of(structure, c, k)}_records.jsonl")):
+            out[c].append(load(data_dir, tag_of(structure, c, k)))
+            k += 1
+    return out
+
+
+def _e36_seconds(data_dir: str, tags) -> dict:
+    """실행 csv(`p5_neural_<tag>.csv`)의 단계별 학습 초 합 — 저장 단계에서 이은 실행은 새 단계의 행뿐이다(없으면 뺀다)."""
+    out = {}
+    for t in tags:
+        p = os.path.join(data_dir, f"p5_neural_{t}.csv")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                out[t] = float(sum(float(r["seconds"]) for r in csv.DictReader(f)))
+    return out
+
+
+def e36_verdict(data_dir: str, outdir: str | None = None, structures=None) -> dict:
+    """형상마다의 판독을 `p5_e36_summary.json`과 manifest로 남긴다. 새 형상은 일반 순차 대조군의 기록이 있으면 함께 읽는다."""
+    from . import manifest
+    from .run_p5_neural import E36_NEW, E36_REF, E36_STRUCTURES, _reference, e36_ps_tag, e36_tag
+    res = {}
+    for s in (E36_STRUCTURES if structures is None else structures):
+        cands = e36_cands(data_dir, s)
+        if not cands["minus"] or not cands["plus"]:
+            continue
+        ref = _reference(data_dir, E36_REF[s])
+        lam_ref = {int(k): float(v["lam_star"]) for k, v in ref.items()}
+        ps = None
+        if s in E36_NEW and os.path.exists(os.path.join(data_dir, f"p5_neural_{e36_ps_tag(s)}_records.jsonl")):
+            ps = load(data_dir, e36_ps_tag(s))
+        tags = [e36_tag(s, c, k + 1) for c in E36_SECTORS for k in range(len(cands[c]))]
+        if s in E36_NEW:
+            tags.append(e36_ps_tag(s))
+        res[s] = e36_summary(cands, lam_ref, E36_M, ps=ps, stage_secs=_e36_seconds(data_dir, tags))
+    d = data_dir if outdir is None else outdir
+    manifest.write_json(os.path.join(d, "p5_e36_summary.json"), res)
+    manifest.write_json(os.path.join(d, "manifest_p5_e36_summary.json"), manifest.build({
+        "driver": "p5_stats.e36_verdict", "prespecification": "docs/paper4-p5/2026-12-07-p5-e36-prespecification.md",
+        "accurate": "gate-free at merged position i: MAC >= 0.9 with FEM mode i, e_lambda <= 0.05 against lambda_i; "
+                    "stable: ladder tail spread <= 1e-3", "rule": E36_RULE, "m": E36_M}))
+    return res
+
+
+# E38 — 계열 경계의 독립점 B/2 → B0(사전규정 2026-12-11-p5-e38-prespecification.md). E36 SF와 같은 계열 망·초기 망·학습 일정·
+# 병합 규칙에서 쌍 표본 점 수만 2 × B0(독립점 B0)으로 올린 사슬(SF-2B)을 E36 병합·채점 그대로 읽고, 같은 형상의 E36 SF(쌍 B,
+# 독립점 B/2)와 시드 짝으로 대조한다. 판정은 미리 정한 세 갈래다(`E38_LABELS`).
+E38_EARLY = 5
+E38_TARGETS = {"lb04": {"complete": 16, "position6": 19}, "lb05": {"complete": 14, "position6": 19},
+               "lb055h12": {"complete": 7, "position6": 9}}
+E38_POS3_PRED = 0.03
+E38_LABELS = {1: "the number of independent training points is the main cause: every shape meets its complete-seed "
+                 "target and its position-6 floor",
+              2: "partial: not 1, but the inaccurate cells at positions 1-5 summed over the finished shapes are at most "
+                 "half (rounded down) of the E36 sum over the same shapes",
+              3: "not the main cause: neither 1 nor 2"}
+
+
+def e38_early_cells(seq: dict, lam_ref: dict, upto: int = E38_EARLY) -> dict:
+    """자리 1..upto의 칸 가운데 정확하지 않은 것(`e36_position_ok`). `elam`은 모양이 맞는데(MAC ≥ 0.9, 구적 유효) e_λ만 넘은 칸,
+    `other`는 모양이 틀리거나 구적이 무효인 칸이다. seq = 시드 → 자리 순 기록 목록."""
+    n = bad = elam = 0
+    for rs in seq.values():
+        for i, r in enumerate(rs[:upto], start=1):
+            n += 1
+            if e36_position_ok(r, i, lam_ref):
+                continue
+            bad += 1
+            elam += int(e36_position_ok(r, i, lam_ref, elam_max=float("inf")))
+    return {"cells": n, "inaccurate": bad, "elam": elam, "other": bad - elam}
+
+
+def e38_mcnemar_p(b: int, c: int) -> float:
+    """시드 짝 완전 여부의 정확 McNemar 검정(양측) — 엇갈린 시드 b(SF-2B만 완전)·c(E36 SF만 완전)에 대한 이항(1/2) 검정."""
+    import math
+    n, k = int(b) + int(c), min(int(b), int(c))
+    if n == 0:
+        return 1.0
+    return float(min(1.0, 2.0 * sum(math.comb(n, j) for j in range(k + 1)) / 2.0 ** n))
+
+
+def _e38_elam_medians(seq: dict, lam_ref: dict, m: int) -> dict:
+    """자리 i마다 |Λ − λ_i|/λ_i의 시드 중앙(그 자리의 모드가 맞는지와 상관없이)."""
+    out = {}
+    for i in range(1, m + 1):
+        v = [abs(_lam_of(rs[i - 1]) - lam_ref[i]) / lam_ref[i] for rs in seq.values() if len(rs) >= i]
+        out[str(i)] = float(np.median(v)) if v else None
+    return out
+
+
+def e38_summary(cands: dict, cands_e36: dict, lam_ref: dict, targets: dict, m: int = E36_M,
+                stage_secs: dict | None = None) -> dict:
+    """한 형상의 E38 판독. cands = SF-2B 사슬, cands_e36 = 같은 형상의 E36 SF 사슬(대조), targets = {"complete", "position6"}.
+    병합·채점은 E36 그대로다(참조는 채점에만 읽는다). 시드 짝은 (SF-2B 완전, E36 SF 완전)이다."""
+    out = {"m": m}
+    seqs, fulls = {}, {}
+    for key, c in (("sf2b", cands), ("sf_e36", cands_e36)):
+        out[key] = e36_summary(c, lam_ref, m)["sf"]
+        seqs[key] = {s_: [r for _, _, r in v] for s_, v in e36_merge(c, m).items()}
+        fulls[key] = _e36_complete(_e36_positions(seqs[key], lam_ref, m), m)
+    out["early"] = {k: e38_early_cells(v, lam_ref) for k, v in seqs.items()}
+    out["elam_median_by_position"] = {k: _e38_elam_medians(v, lam_ref, m) for k, v in seqs.items()}
+    out["incomplete_seeds"] = {k: sorted(s_ for s_, ok in v.items() if not ok) for k, v in fulls.items()}
+    pc = _e36_paired(fulls["sf2b"], fulls["sf_e36"])
+    out["paired_complete"] = {**pc, "mcnemar_exact_p": e38_mcnemar_p(pc["first_only"], pc["second_only"])}
+    sf = out["sf2b"]
+    out["targets"] = {"complete": int(targets["complete"]), "position6": int(targets["position6"]),
+                      "complete_met": sf["complete_accurate_stable"] >= int(targets["complete"]),
+                      "position6_met": sf["accurate_stable_by_position"][str(m)] >= int(targets["position6"])}
+    med3 = out["elam_median_by_position"]["sf2b"]["3"]
+    out["prediction"] = {"position3_elam_median": med3,
+                         "position3_le_3pct": med3 is not None and med3 <= E38_POS3_PRED}
+    if stage_secs:
+        out["gpu_seconds"] = {k: float(v) for k, v in stage_secs.items()}
+    return out
+
+
+def e38_decide(per_shape: dict) -> dict:
+    """미리 정한 판정(`E38_LABELS`). per_shape = 형상 → `e38_summary`. 규칙이 끝나지 않은(실패로 멈춘) 형상은 빼고 세며, 그러면
+    1은 나오지 않는다. 2인데 자리 6 하한을 못 넘은 형상이 있으면 trade-off로 표시한다."""
+    from .run_p5_neural import E38_STRUCTURES
+    fin = [s for s in E38_STRUCTURES if s in per_shape and per_shape[s]["sf2b"]["rule_done"]]
+    out = {"finished": fin, "missing": [s for s in E38_STRUCTURES if s not in fin]}
+    if not fin:
+        return {**out, "label": None, "early_inaccurate": None, "tradeoff": False}
+    new = int(sum(per_shape[s]["early"]["sf2b"]["inaccurate"] for s in fin))
+    old = int(sum(per_shape[s]["early"]["sf_e36"]["inaccurate"] for s in fin))
+    half = old // 2
+    met = [per_shape[s]["targets"]["complete_met"] and per_shape[s]["targets"]["position6_met"] for s in fin]
+    label = 1 if not out["missing"] and all(met) else 2 if new <= half else 3
+    tradeoff = label == 2 and any(not per_shape[s]["targets"]["position6_met"] for s in fin)
+    return {**out, "label": label, "early_inaccurate": {"sf2b": new, "sf_e36": old, "half": half},
+            "tradeoff": tradeoff}
+
+
+def e38_verdict(data_dir: str, outdir: str | None = None, structures=None) -> dict:
+    """E38 형상마다의 판독과 판정을 `p5_e38_summary.json`과 manifest로 남긴다. SF-2B 사슬이 있는 형상만 읽고, 그 형상의 E36 SF
+    사슬(대조)이 없으면 거부한다."""
+    from . import manifest
+    from .run_p5_neural import E36_REF, E38_PRESPEC, E38_STRUCTURES, _reference, e36_tag, e38_tag
+    shapes = {}
+    for s in (E38_STRUCTURES if structures is None else structures):
+        cands = e36_cands(data_dir, s, tag_of=e38_tag)
+        if not cands["minus"] or not cands["plus"]:
+            continue
+        old = e36_cands(data_dir, s)
+        if not old["minus"] or not old["plus"]:
+            raise FileNotFoundError(f"{s}의 E36 SF 사슬(대조)이 {data_dir}에 없다")
+        ref = _reference(data_dir, E36_REF[s])
+        lam_ref = {int(k): float(v["lam_star"]) for k, v in ref.items()}
+        tags = ([e38_tag(s, c, k + 1) for c in E36_SECTORS for k in range(len(cands[c]))]
+                + [e36_tag(s, c, k + 1) for c in E36_SECTORS for k in range(len(old[c]))])
+        shapes[s] = e38_summary(cands, old, lam_ref, E38_TARGETS[s], E36_M, stage_secs=_e36_seconds(data_dir, tags))
+    res = {"shapes": shapes, "decision": e38_decide(shapes)}
+    d = data_dir if outdir is None else outdir
+    manifest.write_json(os.path.join(d, "p5_e38_summary.json"), res)
+    manifest.write_json(os.path.join(d, "manifest_p5_e38_summary.json"), manifest.build({
+        "driver": "p5_stats.e38_verdict", "prespecification": E38_PRESPEC,
+        "accurate": "gate-free at merged position i: MAC >= 0.9 with FEM mode i, e_lambda <= 0.05 against lambda_i; "
+                    "stable: ladder tail spread <= 1e-3", "rule": E36_RULE, "m": E36_M,
+        "early_positions": E38_EARLY, "targets": E38_TARGETS, "labels": {str(k): v for k, v in E38_LABELS.items()},
+        "prediction": f"position-3 e_lambda median of SF-2B at most {E38_POS3_PRED} per shape (recorded, not a verdict)"}))
+    return res
+
+
+# E39 — 계열 경계 앞 자리의 남은 e_λ(사전규정 2026-12-16-p5-e39-prespecification.md). E38 계열 단계 설정에서 한 가지씩만 바꾼 세 조건을
+# 같은 형상·같은 시드의 E38 단계와 짝짓는다: ext(m1 40,000회) 대 E38 m1, reinit(m1 초기화 난수 +3900) 대 E38 m1, prop(m2의 저장 m1만
+# ext의 망) 대 E38 m2. 채점은 E36과 같다 — m1은 자리 1(FEM 모드 1), m2는 자리 3(FEM 모드 3).
+E39_POS = {"ext": 1, "reinit": 1, "prop": 3}
+E39_PATH_TOL = 1e-9
+E39_PROP_GATE = 2
+E39_MARKER_TOP = 3
+E39_LABELS = {
+    "ext": {1: "convergence: the longer schedule fixes at least 3 of the 4 target cells",
+            2: "partial: it fixes 2 of the 4 target cells",
+            3: "not convergence: it fixes at most 1 of the 4 target cells"},
+    "reinit": {1: "initial-quotient marker: every failing cell of the new initialization is among the 3 members of "
+                  "largest initial audit quotient in its shape",
+               2: "no failing cell under the new initialization",
+               3: "a failing cell outside the 3 members of largest initial audit quotient"},
+    "prop": {1: "propagation: storing the ext stage-1 nets fixes at least 2 of the 4 target cells at position 3",
+             2: "start or other: it fixes at most 1 of the 4 target cells at position 3"}}
+
+
+def e39_cells(recs, pos: int, lam_ref: dict) -> dict:
+    """시드 → {"ok": 자리 pos에 정확·안정(E36 채점), "e": |Λ − λ_pos|/λ_pos, "mac": FEM 모드 pos와의 MAC}."""
+    out = {}
+    for r in recs:
+        mr = r.get("mac_ref")
+        out[int(r["seed"])] = {"ok": bool(e36_position_ok(r, pos, lam_ref) and _stable(r)),
+                               "e": abs(float(r["Lam"]) - float(lam_ref[pos])) / float(lam_ref[pos]),
+                               "mac": float(mr[pos - 1]) if mr is not None and len(mr) >= pos else float("nan")}
+    return out
+
+
+def e39_compare(base: dict, new: dict, targets) -> dict:
+    """같은 시드의 대조(base, E38)와 새 조건(new). 표적 칸이 new에서 맞은 수, 비표적의 새 실패(base 맞음 → new 틀림)·고친 칸,
+    new의 틀린 칸 전부, 표적 칸의 e(base, new)."""
+    if sorted(base) != sorted(new):
+        raise ValueError("대조와 새 조건의 시드가 다르다 — 시드 짝이 깨진다")
+    tg = [int(t) for t in targets if int(t) in new]
+    rest = [s_ for s_ in sorted(new) if s_ not in tg]
+    return {"n": len(new), "targets": tg, "n_targets": len(tg),
+            "target_ok": int(sum(new[t]["ok"] for t in tg)), "target_ok_base": int(sum(base[t]["ok"] for t in tg)),
+            "target_e": {str(t): [base[t]["e"], new[t]["e"]] for t in tg},
+            "new_failures": [s_ for s_ in rest if base[s_]["ok"] and not new[s_]["ok"]],
+            "fixed_nontargets": [s_ for s_ in rest if new[s_]["ok"] and not base[s_]["ok"]],
+            "failures": [s_ for s_ in sorted(new) if not new[s_]["ok"]],
+            "ok": int(sum(v["ok"] for v in new.values())), "ok_base": int(sum(v["ok"] for v in base.values())),
+            "e_median": float(np.median([v["e"] for v in new.values()])),
+            "e_median_base": float(np.median([v["e"] for v in base.values()]))}
+
+
+def e39_path_gate(hist_new, hist_base, at_row: int, tol: float = E39_PATH_TOL) -> dict:
+    """ext 이력의 `at_row`행(20,000회)과 E38 m1 이력의 마지막 행(20,000회)의 시드별 상대차 — 앞 20,000회가 같은 경로인가."""
+    a, b = np.asarray(hist_new, float)[int(at_row)], np.asarray(hist_base, float)[-1]
+    rel = np.abs(a - b) / np.abs(b)
+    return {"max_rel": float(rel.max()), "bitwise": bool(np.array_equal(a, b)), "pass": bool(rel.max() <= tol)}
+
+
+def e39_marker(L0: dict, cells: dict, top: int = E39_MARKER_TOP) -> dict:
+    """학습 전 감사 몫 Λ0(참조 없이 보이는 양)의 표지 — 틀린 칸의 Λ0 순위(큰 쪽부터), 모두 순위 1..top 안인가, Spearman(log Λ0, e)."""
+    seeds = sorted(cells)
+    order = sorted(seeds, key=lambda s_: (-float(L0[s_]), s_))
+    rank = {s_: order.index(s_) + 1 for s_ in seeds}
+    fails = [s_ for s_ in seeds if not cells[s_]["ok"]]
+    x = np.log10([float(L0[s_]) for s_ in seeds])
+    y = np.array([cells[s_]["e"] for s_ in seeds])
+    rx, ry = np.argsort(np.argsort(x)), np.argsort(np.argsort(y))
+    rho = float(np.corrcoef(rx, ry)[0, 1]) if len(seeds) > 1 else float("nan")
+    return {"failures": fails, "failure_ranks": [rank[s_] for s_ in fails],
+            "all_in_top": (all(rank[s_] <= top for s_ in fails) if fails else None),
+            "top": order[:top], "spearman": rho, "L0": {str(s_): float(L0[s_]) for s_ in seeds}}
+
+
+def e39_prop_go(ext_target_ok: int) -> bool:
+    """prop을 돌리는 조건: 두 형상의 ext가 표적 4칸 가운데 E39_PROP_GATE칸 이상을 고쳤다."""
+    return int(ext_target_ok) >= E39_PROP_GATE
+
+
+def e39_decide(shapes: dict) -> dict:
+    """조건마다의 판정(사전규정 §5). 형상의 판독이 없으면 그 조건의 판정은 None이다."""
+    out = {}
+    ext = [v["ext"] for v in shapes.values() if "ext" in v]
+    if ext:
+        ok, n = sum(v["target_ok"] for v in ext), sum(v["n_targets"] for v in ext)
+        new = sum(len(v["new_failures"]) for v in ext)
+        lab = 1 if ok >= 3 else 2 if ok == 2 else 3
+        out["ext"] = {"label": lab, "target_ok": ok, "n_targets": n, "new_failures": new, "tradeoff": new >= 2,
+                      "text": E39_LABELS["ext"][lab]}
+    else:
+        out["ext"] = {"label": None}
+    rei = [v["reinit"]["marker"] for v in shapes.values() if "reinit" in v]
+    if rei:
+        fails = sum(len(m["failures"]) for m in rei)
+        lab = 2 if fails == 0 else 1 if all(m["all_in_top"] in (True, None) for m in rei) else 3
+        out["reinit"] = {"label": lab, "failures": fails, "text": E39_LABELS["reinit"][lab]}
+    else:
+        out["reinit"] = {"label": None}
+    prop = [v["prop"] for v in shapes.values() if "prop" in v]
+    if prop:
+        ok = sum(v["target_ok"] for v in prop)
+        lab = 1 if ok >= 2 else 2
+        out["prop"] = {"label": lab, "target_ok": ok, "n_targets": sum(v["n_targets"] for v in prop),
+                       "text": E39_LABELS["prop"][lab]}
+    else:
+        out["prop"] = {"label": None}
+    return out
+
+
+def _e39_hist(data_dir: str, tag: str):
+    z = np.load(os.path.join(data_dir, f"p5_hist_{tag}.npz"))
+    return z[[k for k in z.files if k != "snapshot_every"][0]], int(z["snapshot_every"])
+
+
+def e39_verdict(data_dir: str, outdir: str | None = None, structures=None) -> dict:
+    """E39 판독·판정을 `p5_e39_summary.json`과 manifest로 남긴다. ext가 없는 형상은 거부하고, reinit·prop은 기록이 있을 때만 읽는다.
+    대조는 같은 형상의 E38 minus 단계 1(ext·reinit)과 2(prop)다."""
+    from . import manifest
+    from . import run_p5_neural as run
+    shapes = {}
+    for s in (run.E39_STRUCTURES if structures is None else structures):
+        lam_ref = {int(k): float(v["lam_star"]) for k, v in run._reference(data_dir, run.E36_REF[s]).items()}
+        ext_tag = run.e39_tag(s, "ext")
+        if not os.path.exists(os.path.join(data_dir, f"p5_neural_{ext_tag}_records.jsonl")):
+            raise FileNotFoundError(f"{s}의 ext 기록({ext_tag})이 {data_dir}에 없다")
+        base1 = e39_cells(load(data_dir, run.e38_tag(s, "minus", 1)), 1, lam_ref)
+        res = {}
+        x = e39_compare(base1, e39_cells(load(data_dir, ext_tag), 1, lam_ref), run.E39_TARGET_SEEDS)
+        H_new, every = _e39_hist(data_dir, ext_tag)
+        H_base, every_base = _e39_hist(data_dir, run.e38_tag(s, "minus", 1))
+        if every != every_base:
+            raise ValueError(f"{s}: ext와 E38 m1의 이력 간격이 다르다({every} 대 {every_base})")
+        # E38 m1 이력의 마지막 행 = 20,000회. 간격이 같으므로 ext 이력의 같은 행 번호가 같은 반복이다.
+        x["path_gate"] = e39_path_gate(H_new, H_base, at_row=len(H_base) - 1)
+        res["ext"] = x
+        rt = run.e39_tag(s, "reinit")
+        if os.path.exists(os.path.join(data_dir, f"p5_neural_{rt}_records.jsonl")):
+            cells = e39_cells(load(data_dir, rt), 1, lam_ref)
+            x = e39_compare(base1, cells, run.E39_TARGET_SEEDS)
+            H0, _ = _e39_hist(data_dir, rt)
+            x["marker"] = e39_marker({s_: float(H0[0][s_]) for s_ in cells}, cells)
+            res["reinit"] = x
+        pt = run.e39_tag(s, "prop")
+        if os.path.exists(os.path.join(data_dir, f"p5_neural_{pt}_records.jsonl")):
+            base3 = e39_cells(load(data_dir, run.e38_tag(s, "minus", 2)), 3, lam_ref)
+            x = e39_compare(base3, e39_cells(load(data_dir, pt), 3, lam_ref), run.E39_TARGET_SEEDS)
+            Hp, _ = _e39_hist(data_dir, pt)
+            Hb, _ = _e39_hist(data_dir, run.e38_tag(s, "minus", 2))
+            x["start_quotient"] = {"prop": [float(v) for v in Hp[0]], "e38": [float(v) for v in Hb[0]]}
+            res["prop"] = x
+        shapes[s] = res
+    go_ok = sum(v["ext"]["target_ok"] for v in shapes.values())
+    out = {"shapes": shapes, "decision": e39_decide(shapes), "prop_go": {"target_ok": go_ok, "go": e39_prop_go(go_ok)}}
+    d = data_dir if outdir is None else outdir
+    manifest.write_json(os.path.join(d, "p5_e39_summary.json"), out)
+    manifest.write_json(os.path.join(d, "manifest_p5_e39_summary.json"), manifest.build({
+        "driver": "p5_stats.e39_verdict", "prespecification": run.E39_PRESPEC,
+        "accurate": "gate-free at position p (m1: p = 1, m2: p = 3): MAC >= 0.9 with FEM mode p, e_lambda <= 0.05 "
+                    "against lambda_p; stable: ladder tail spread <= 1e-3",
+        "targets": list(run.E39_TARGET_SEEDS), "path_tol": E39_PATH_TOL, "prop_gate": E39_PROP_GATE,
+        "marker_top": E39_MARKER_TOP, "labels": E39_LABELS}))
+    return out
+
+
 def e27_select_stage(recs_by_path: dict, k: int, tol: float = E27_LADDER_TOL) -> dict:
     """단계 k의 후보 기록(경로 → 기록 목록)에서 시드마다 고른 경로. 경로의 순서가 동률을 깬다."""
     by = {p_: {int(r["seed"]): r for r in recs if r["mode"] == int(k)} for p_, recs in recs_by_path.items()}
@@ -2120,7 +2682,7 @@ def e30_readouts(data_dir: str = DATA_DIR, res: dict | None = None, B: int = B_D
 
 # ── E31 (사전규정 2026-11-03-p5-e31-prespecification.md) — 정책을 고정한 보류 평가와 같은 예산 대조(B3) ────────────────────
 # 보류 구조(양단 고정 h/L 0.07, L-브래킷 a 0.4)의 판정량은 E30과 같은 `_staged_judgment`이고, 첫 통과는 그 구조의 E31 첫 통과다.
-# 예측(자료 전 기록)은 적중 여부만 적는다 — 투고처나 정책을 정하지 않는다. B3은 E30-cc 최종 사슬과 시드 짝으로 견준다.
+# 예측(자료 전 기록)은 적중 여부만 적는다 — 정책을 정하지 않는다. B3은 E30-cc 최종 사슬과 시드 짝으로 견준다.
 E31_PREDICTION = {s: {"accurate_at_least": 114, "false_positives": 0, "mean_cost_ratio_at_most": 3.0,
                       "d_first_rule1_if_first_pass_at_most": 108} for s in ("cc07", "lb04")}
 B3_PREDICTION = {"d_e30_final": "rule1", "accurate_at_most": 116}
@@ -2515,6 +3077,72 @@ def e32(data_dir: str = DATA_DIR) -> dict | None:
     if E32_PREDICTION is not None:
         r["verdict_prediction"] = {"prediction": E32_PREDICTION, "hit": e32_hits(r, E32_PREDICTION)}
     return r
+
+
+# E33 — 대수 층의 전향 시험(사전규정 2026-11-23-p5-e33-prespecification.md). 판정은 사전규정의 고정 스크립트
+# (`docs/paper4-p5/e33/paperC_E33_judgment.py`)가 하고, 여기서는 그 입력 표를 커밋된 기록과 자료 전 계산
+# (`p5_exploit.e33_zeta0`·`e33_drift_pre`)에서 만든다. 주 규칙은 단계 k를 앞 단계 1..k−1이 모두 정확한 시드에서만 센다(ζ₀가 앞
+# 단계가 맞은 사슬에서 정의되므로); 그런 시드가 `E33_MIN_N`보다 적은 단계는 보정에서 빼고 판정하지 않는다. 보조 규칙은 초안대로
+# 모든 시드를 센다.
+E33_CALIB_STORAGE = {"C1": "e15r", "C2": "e32_b283_orth_mc", "C3": "e32_tb_orth_mc", "C4": "e20r_b4"}
+E33_MIN_N = 5
+
+
+def e33_chain_counts(recs, stages=(1, 2, 3, 4, 5, 6)) -> dict:
+    """{단계: {"accurate", "n"(앞 단계가 모두 정확한 시드와 그 가운데 정확한 수), "accurate_all", "n_all"(모든 시드)}}."""
+    acc = {(int(r["seed"]), int(r["mode"])): bool(accurate(r)) for r in recs}
+    seeds = sorted({s for s, _ in acc})
+    out = {}
+    for k in stages:
+        intact = [s for s in seeds if all(acc.get((s, j), False) for j in range(1, int(k)))]
+        out[int(k)] = {"accurate": int(sum(acc.get((s, int(k)), False) for s in intact)), "n": len(intact),
+                       "accurate_all": int(sum(acc.get((s, int(k)), False) for s in seeds)), "n_all": len(seeds)}
+    return out
+
+
+def _zeta0_medians(zeta_rows) -> dict:
+    """ζ₀ 파일의 행 → {(라벨, 기하, B, 단계): (시드 중앙 ζ, 시드 중앙 표본 표준편차)}."""
+    by = {}
+    for r in zeta_rows:
+        by.setdefault((r["label"], r["geometry"], int(r["B"]), int(r["stage"])), []).append(r)
+    return {k: (float(np.median([float(x["zeta"]) for x in v])), float(np.median([float(x["zeta_sd"]) for x in v])))
+            for k, v in sorted(by.items())}
+
+
+def e33_calibration_tables(data_dir: str, zeta_rows, storage: dict = E33_CALIB_STORAGE) -> dict:
+    """보정 표 두 개 — {"chain": 주 규칙, "all": 보조 규칙}, 각 행 run, structure, B, stage, zeta0, accurate, n
+    (`paperC_E33_judgment.py calibrate`의 입력). 주 규칙 표에서는 n < `E33_MIN_N`인 단계를 뺀다."""
+    out = {"chain": [], "all": []}
+    for (label, key, B, k), (z, _sd) in _zeta0_medians(zeta_rows).items():
+        c = e33_chain_counts(load(data_dir, storage[label]), (k,))[k]
+        base = {"run": label, "structure": key, "B": B, "stage": k, "zeta0": z}
+        if c["n"] >= E33_MIN_N:
+            out["chain"].append({**base, "accurate": c["accurate"], "n": c["n"]})
+        out["all"].append({**base, "accurate": c["accurate_all"], "n": c["n_all"]})
+    return out
+
+
+def e33_prediction_table(zeta_rows, drift_rows=None) -> list:
+    """예측 표 — 행 structure, B, stage, zeta0, zeta0_sd, drift_pre(`paperC_E33_judgment.py predict`의 입력). drift_pre는 자료 전
+    드리프트의 시드 중앙(단계 3 이상, 없으면 nan)."""
+    drift = {}
+    for r in drift_rows or []:
+        drift.setdefault((r["label"], int(r["B"]), int(r["stage"])), []).append(float(r["drift"]))
+    return [{"structure": label, "B": B, "stage": k, "zeta0": z, "zeta0_sd": sd,
+             "drift_pre": (float(np.median(drift[(label, B, k)])) if (label, B, k) in drift else float("nan"))}
+            for (label, _key, B, k), (z, sd) in _zeta0_medians(zeta_rows).items()]
+
+
+def e33_result_tables(structure: str, B: int, storage_recs, exact_recs=None) -> dict:
+    """판정 입력 — {"results": 저장 관행 실행, "exact": 짝 정확 사영 실행}의 셀 행(geometry, B, stage, seed, accurate; 단계 1–6)과
+    {"drift": 단계 3–6의 실행 중 드리프트(`batch_offdiag`)의 시드 중앙 행(structure, B, stage, drift_inrun)}."""
+    cells = lambda recs: [{"geometry": structure, "B": int(B), "stage": int(r["mode"]), "seed": int(r["seed"]),
+                           "accurate": bool(accurate(r))} for r in sorted(recs, key=lambda r: (r["mode"], r["seed"]))]
+    out = {"results": cells(storage_recs), "exact": cells(exact_recs) if exact_recs is not None else None}
+    out["drift"] = [{"structure": structure, "B": int(B), "stage": k,
+                     "drift_inrun": _median_or_none([r.get("batch_offdiag") for r in storage_recs if int(r["mode"]) == k])}
+                    for k in (3, 4, 5, 6)]
+    return out
 
 
 # E22 — 두 층 이종재료(사전규정 2026-10-04-p5-e22-prespecification.md). E21과 같은 규칙에 같은 기하의

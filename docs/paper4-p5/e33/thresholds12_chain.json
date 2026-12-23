@@ -1,0 +1,13 @@
+{
+  "tau_lo": 8.041573018966177e-05,
+  "tau_hi": 0.0020110581965003,
+  "SAFE": 0.9,
+  "FAIL": 0.5,
+  "N_MIN": 5,
+  "n_calibration": 10,
+  "n_dropped_small_n": 0,
+  "n_safe": 6,
+  "n_fail": 3,
+  "n_between": 1,
+  "calibration_file": "calib12_chain.csv"
+}

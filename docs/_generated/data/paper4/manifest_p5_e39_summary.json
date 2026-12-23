@@ -1,0 +1,38 @@
+{
+  "git_sha": "7f31afc10904ef1bdeade3b10e86bcac8a0c5743",
+  "git_branch": "unknown",
+  "git_dirty": true,
+  "timestamp_utc": "2026-12-16T14:26:25.889117+00:00",
+  "python": "3.12.3",
+  "numpy": "2.1.0",
+  "scipy": "1.17.1",
+  "mpmath": "1.3.0",
+  "platform": "Linux 6.17.0-1026-nvidia aarch64",
+  "precision": "fp64 + mpmath dps=50",
+  "driver": "p5_stats.e39_verdict",
+  "prespecification": "docs/paper4-p5/2026-12-16-p5-e39-prespecification.md",
+  "accurate": "gate-free at position p (m1: p = 1, m2: p = 3): MAC >= 0.9 with FEM mode p, e_lambda <= 0.05 against lambda_p; stable: ladder tail spread <= 1e-3",
+  "targets": [
+    12,
+    18
+  ],
+  "path_tol": 1e-09,
+  "prop_gate": 2,
+  "marker_top": 3,
+  "labels": {
+    "ext": {
+      "1": "convergence: the longer schedule fixes at least 3 of the 4 target cells",
+      "2": "partial: it fixes 2 of the 4 target cells",
+      "3": "not convergence: it fixes at most 1 of the 4 target cells"
+    },
+    "reinit": {
+      "1": "initial-quotient marker: every failing cell of the new initialization is among the 3 members of largest initial audit quotient in its shape",
+      "2": "no failing cell under the new initialization",
+      "3": "a failing cell outside the 3 members of largest initial audit quotient"
+    },
+    "prop": {
+      "1": "propagation: storing the ext stage-1 nets fixes at least 2 of the 4 target cells at position 3",
+      "2": "start or other: it fixes at most 1 of the 4 target cells at position 3"
+    }
+  }
+}

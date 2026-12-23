@@ -17,6 +17,10 @@
 그림 1 확장(2026-10-09)은 L-브래킷의 x-지배 모드에 빨강(#e34948)을 더한다. 세 색 전 쌍 검증은 정상시
 최악 ΔE 33.1로 통과하지만 빨강↔초록의 protan ΔE가 7.2로 6–8 하한대라, 칸마다 성격 라벨(예: "axial (x)")을
 글자로 직접 다는 것이 보조 부호다.
+
+**두 실패 그림(`m_fig_two_failures`)의 (c)·(d)는 예외로 변위 크기를 칠한다** — FEM 후처리처럼(순차 지각 균일 viridis, 칸마다 최대로
+정규화) 그리고, 그 칸의 논지인 운동 방향은 두 점의 양방향 화살표와 글자("moves normal to the plate"/"moves in the plate
+plane")가 싣는다 — "out-of-plane"은 (b)에서 변형률 에너지의 몫이라 운동에는 쓰지 않는다.
 """
 from __future__ import annotations
 
@@ -28,9 +32,14 @@ import matplotlib
 import numpy as np
 
 matplotlib.use("Agg")
+import matplotlib.patheffects as pe      # noqa: E402
 import matplotlib.pyplot as plt          # noqa: E402
-from matplotlib.colors import to_rgb     # noqa: E402
-from matplotlib.patches import FancyBboxPatch, Patch   # noqa: E402
+from matplotlib import colormaps         # noqa: E402
+from matplotlib.cm import ScalarMappable   # noqa: E402
+from matplotlib.colors import Normalize, to_rgb     # noqa: E402
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Patch   # noqa: E402
+from matplotlib.transforms import Affine2D   # noqa: E402
+from mpl_toolkits.mplot3d import proj3d   # noqa: E402
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection   # noqa: E402
 
 from .. import metrics as mt             # noqa: E402
@@ -51,11 +60,20 @@ LADDER_RESOLVED = 1e-3
 # 그림 2가 읽는 네 구적 차수. 두 실행의 망이 비트 동일이라 한 함수의 수렴 연구가 된다.
 LADDER_POINTS = (5400, 12000, 43200, 96000)
 
+# 지금 원고의 그림과 원고에 놓이는 폭(in) — 본문 174 mm, 보충 자료 6.0 in(`md2docx.py`).
+PLACED_WIDTH_IN = {"p5m_fig_two_failures": 6.85, "p5m_fig_pipeline": 6.85, "p5m_fig_algebra": 6.85,
+                   "p5m_fig_sectors": 6.85, "p5m_fig_order_check": 6.85,
+                   "p5m_fig_modes3d_plain": 6.0, "p5_fig_stage6": 6.0}
+# 저장 dpi. 원고 그림은 놓인 폭에서 600 dpi를 넘어야 한다(combination art). 여백을 자르고 저장해 파일의 폭이 놓이는 폭보다
+# 좁을 수 있으므로(그림 2: 6.12 in → 6.85 in에서 672 dpi가 필요하다) 720으로 둔다. 지난 판에만 쓰는 그림은 300 그대로다.
+PLACED_DPI, EARLIER_DPI = 720, 300
+
 
 def _save(fig, outdir, name):
     os.makedirs(outdir, exist_ok=True)
     p = os.path.join(outdir, name)
-    fig.savefig(p, dpi=300, bbox_inches="tight", facecolor="white")
+    dpi = PLACED_DPI if os.path.splitext(name)[0] in PLACED_WIDTH_IN else EARLIER_DPI
+    fig.savefig(p, dpi=dpi, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     return p
 
@@ -385,7 +403,7 @@ def _sci(v):
 def fig_modes3d(data_dir: str = DATA_DIR, outdir: str = FIG_DIR, detector: bool = True) -> str:
     """여섯 구조 × 모드 1–4의 참조 모드형상(r2에서 T-브래킷 추가). 테두리는 성분 공유 규칙이 벽을 예측한 모드.
 
-    `detector=False`(CMAME r6.1)는 대각 탐지기 주석(칸마다 "diag. n/20", 저장 스팬의 max|C|, 예측 벽 테두리)을 빼고
+    `detector=False`는 대각 탐지기 주석(칸마다 "diag. n/20", 저장 스팬의 max|C|, 예측 벽 테두리)을 빼고
     형상·성격·참조 고유값만 남긴 판을 `p5_fig_modes3d_plain.png`로 쓴다. 본문이 대각 규칙을 주장하지 않게 되어
     탐지기 수치는 보충자료(Note S4)로만 간다. 기본값이면 커밋된 그림 그대로다."""
     rows_data = _atlas_rows(data_dir)
@@ -489,7 +507,7 @@ def fig_modes3d(data_dir: str = DATA_DIR, outdir: str = FIG_DIR, detector: bool 
 
 
 def fig_modes3d_plain(data_dir: str = DATA_DIR, outdir: str = FIG_DIR) -> str:
-    """그림 3(CMAME r6.1) — 탐지기 주석 없는 참조 모드형상."""
+    """탐지기 주석 없는 참조 모드형상."""
     return fig_modes3d(data_dir, outdir, detector=False)
 
 
@@ -1215,3 +1233,1193 @@ ALL = {"p5_fig_wall": fig_wall, "p5_fig_ladder": fig_ladder,
        "p5_fig_stage6": fig_stage6, "p5_fig_pipeline": fig_pipeline, "p5_fig_protocol": fig_protocol,
        "p5_fig_strong": fig_strong, "p5_fig_algebra": fig_algebra, "p5_fig_order_check": fig_order_check,
        "p5_fig_readouts": fig_readouts}
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# 지금 원고의 그림(2026-11-24부터) — `p5m_fig_*`. 위의 그림 함수와 `ALL`은 그대로 두어 앞 판의 그림이 재현되게 하고, 새 판은
+# 새 함수와 `MANUSCRIPT` 사전으로 만든다. 용어: 구조 (i) = cantilever block, 초기 구성(가우스 격자족 250회 재추첨, 식 (2)) 대
+# 재표본 구성(B 균등점 매 반복 재추첨, 식 (2)), 식 (3) = orthogonalization at storage, 사다리 = quadrature refinement test.
+# 페이지 폭 190 mm(7.48 in)에서 1:1로 읽히도록 글자 7–8 pt로 그린다.
+# ═════════════════════════════════════════════════════════════════════════════
+M_W = 7.48                                 # 그림 폭(인치) = 190 mm
+M_TITLE, M_LABEL, M_TICK, M_NOTE = 8.2, 7.8, 7.0, 6.8
+M_PANEL = 9.0                              # 칸 글자(a, b, …) — r9.10부터 제목 대신
+M_STRUCTURES = (("(i)", "Cantilever block"), ("(ii)", "Thick block"), ("(iii)", "Clamped–clamped block"),
+                ("(iv)", "Square section"), ("(v)", "Near-degenerate section"), ("(vi)", "L-bracket"),
+                ("(vii)", "Two-layer block"), ("(viii)", "T-bracket"))
+M_USE_COLORS = (C_DIAG, C_EXACT, C_QR)    # 적분의 세 쓰임 ①②③ — 검증된 범주형 슬롯 1–3을 고정 순서로
+E33_DIR = os.path.join("docs", "paper4-p5", "e33")
+
+
+def _m_axes(ax, grid="both"):
+    ax.tick_params(labelsize=M_TICK, colors=INK_MUTED, length=2.5, width=0.6)
+    if grid:
+        ax.grid(axis=grid, color="#e6e6e3", lw=0.7, zorder=0)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("bottom", "left"):
+        ax.spines[side].set_color("#cfcfca")
+        ax.spines[side].set_linewidth(0.7)
+
+
+def _panel(ax, letter):
+    """칸 글자만 굵게 둔다. 그림 안에는 제목·캡션을 넣지 않고 칸 제목의 내용은 캡션에 적는다(2026-12-22)."""
+    ax.set_title(letter, fontsize=M_PANEL, fontweight="bold", color=INK, pad=5, loc="left")
+
+
+def _badge(ax, x, y, n, color, r=0.021, size=7.6):
+    """동그라미 번호(적분의 쓰임). 축 좌표, 원의 가로세로 비는 그림 비로 맞춘다."""
+    from matplotlib.patches import Ellipse
+    w, h = ax.figure.get_size_inches()
+    ax.add_patch(Ellipse((x, y), 2 * r, 2 * r * w / h, facecolor=color, edgecolor="white", lw=0.8, zorder=7,
+                         clip_on=False))
+    ax.text(x, y, str(n), ha="center", va="center", fontsize=size, color="white", weight="bold", zorder=8,
+            clip_on=False)
+
+
+def m_fig_pipeline(data_dir: str = DATA_DIR, outdir: str = FIG_DIR) -> str:
+    """순차 해석기의 한 단계와 수치 적분의 세 쓰임: ① 학습 몫의 변형률 에너지·질량을 적분하는 훈련 구적 Q,
+    ② 같은 Q의 가중이 정하는 수축의 내적 W, ③ 학습에 쓰지 않는 감사 격자에서 보고하는 고유값과 구적 세분 시험. 단계 끝에는
+    저장과 다음 단계, 마지막 단계 뒤에는 차수 검사와 학습 없는 판독이 온다. 자료를 읽지 않는 도식이다."""
+    fig, ax = plt.subplots(figsize=(M_W, 3.9))
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    c1, c2, c3 = M_USE_COLORS
+    neutral = "#8a8984"
+    fs = 6.6
+    LX, LW = 0.065, 0.46
+    RX, RW = 0.61, 0.375
+    ax.text(LX, 0.99, "Training loop of stage k (k = 1, …, K + 1)", fontsize=M_LABEL, color=INK, weight="bold",
+            va="top")
+    # 왼쪽: 한 반복 — Q 추첨(①) → 망 → 수축(②, Q의 내적) → 학습 몫 → Adam, 다음 반복에서 Q를 다시 뽑는다
+    _box(ax, LX, 0.795, LW, 0.135, "Training quadrature Q: B uniform points,\n"
+         "redrawn at every iteration (initial configuration:\nGaussian family, redrawn every 250 iterations)", c1,
+         face=_tint(c1, 0.9), size=fs)
+    _box(ax, LX, 0.675, LW, 0.07, r"Raw output $\tilde{\mathbf{u}}_k = d(x)\,\mathbf{N}_k(x, y, z)$ on the points of Q",
+         neutral, size=fs)
+    _box(ax, LX, 0.445, LW, 0.175,
+         "Deflation " + r"$\mathbf{u}_k = \tilde{\mathbf{u}}_k - \mathbf{\Phi}\boldsymbol{\alpha}$"
+         + " in the inner product W of Q\n"
+         + r"Eq. (2): $\boldsymbol{\alpha} = \mathbf{G}^{-1}\mathbf{\Phi}^{\mathsf{T}}\mathbf{W}\tilde{\mathbf{u}}_k$"
+         + "  (projection in the current quadrature)\n"
+         + r"Eq. (3): $\boldsymbol{\alpha} = \mathbf{D}^{-1}\mathbf{\Phi}^{\mathsf{T}}\mathbf{W}\tilde{\mathbf{u}}_k$"
+         + "  (functions orthogonalized at storage)", c2, face=_tint(c2, 0.9), size=6.25)
+    _box(ax, LX, 0.27, LW, 0.115,
+         r"Training quotient $\Lambda_Q[\mathbf{u}_k] = a_Q(\mathbf{u}_k, \mathbf{u}_k)\,/\,(\mathbf{u}_k, \mathbf{u}_k)_Q$"
+         + "\nof the deflated output; one Adam step", neutral, size=fs)
+    mid = LX + LW / 2
+    for y0, y1 in ((0.795, 0.745), (0.675, 0.62), (0.445, 0.385)):
+        _arrow(ax, mid, y0, mid, y1)
+    ax.annotate("", xy=(LX, 0.86), xytext=(LX, 0.33), zorder=5,
+                arrowprops=dict(arrowstyle="-|>", color=INK_MUTED, lw=1.0, connectionstyle="arc3,rad=-0.22"))
+    ax.text(0.012, 0.595, "next iteration", fontsize=6.3, color=INK_MUTED, ha="center", va="center", rotation=90)
+    _badge(ax, LX + LW, 0.795 + 0.135, 1, c1, r=0.017, size=7.0)
+    _badge(ax, LX + LW, 0.445 + 0.175, 2, c2, r=0.017, size=7.0)
+    # 오른쪽 위: 세 쓰임의 범례
+    labs = ("training quadrature: strain energy and mass", "inner product of the deflation",
+            "reported eigenvalue: audit grid, refinement test")
+    for i, (lab, col) in enumerate(zip(labs, M_USE_COLORS)):
+        yy = 0.945 - 0.058 * i
+        _badge(ax, RX + 0.012, yy, i + 1, col, r=0.015, size=6.5)
+        ax.text(RX + 0.034, yy, lab, fontsize=6.6, color=INK, va="center", ha="left")
+    # 오른쪽: 단계 끝 — ③ 감사, 저장, 다음 단계
+    _box(ax, RX, 0.585, RW, 0.13, "Store the output as column k of " + r"$\mathbf{\Phi}$"
+         + "\n(raw for Eq. (2); orthogonalized on the\naudit grid for Eq. (3))", neutral, size=fs)
+    _box(ax, RX, 0.255, RW, 0.165, "Audit grid, not used in the training loss:\naudit eigenvalue Λ; refinement test at four\n"
+         "orders, Eq. (6), stable if s ≤ 10⁻³", c3, face=_tint(c3, 0.9), size=fs)
+    _badge(ax, RX + RW, 0.255 + 0.165, 3, c3, r=0.017, size=7.0)
+    gx = (LX + LW + RX) / 2
+    _arrow(ax, LX + LW, 0.3275, RX, 0.3275)
+    ax.text(gx, 0.352, "after\n20,000\nsteps", fontsize=6.0, color=INK_MUTED, ha="center", va="bottom",
+            linespacing=1.1)
+    _arrow(ax, RX + RW / 2, 0.42, RX + RW / 2, 0.585)
+    _arrow(ax, RX, 0.66, LX + LW, 0.705)
+    ax.text(gx, 0.725, "next\nstage", fontsize=6.0, color=INK_MUTED, ha="center", va="bottom", linespacing=1.1)
+    # 아래: 마지막 단계 뒤 — 차수 검사, 판독
+    _box(ax, LX, 0.025, LW, 0.13, "Order check, no reference: flag stage j when a later\n"
+         "refinement-stable stage i ≤ K + 1 has " + r"$\Lambda_i < (1 - t)\,\Lambda_j$" + ",\nwith t = 0.05", INK_MUTED,
+         face="#f4f4f1", size=fs)
+    _box(ax, RX, 0.025, RW, 0.13, "Training-free readouts: reordering by audit\neigenvalue; Rayleigh–Ritz extraction "
+         "in the\nspan of the stored outputs", INK_MUTED, face="#f4f4f1", size=fs)
+    ex = RX + RW / 2
+    ax.plot([ex, ex, mid], [0.255, 0.205, 0.205], color=INK_MUTED, lw=1.1, zorder=4, solid_capstyle="butt")
+    _arrow(ax, mid, 0.205, mid, 0.15)
+    ax.text((mid + ex) / 2, 0.212, "after stage K + 1", fontsize=6.3, color=INK_MUTED, ha="center", va="bottom",
+            bbox=dict(facecolor="white", edgecolor="none", pad=0.6))
+    _arrow(ax, LX + LW, 0.09, RX, 0.09)
+    return _save(fig, outdir, "p5m_fig_pipeline.png")
+
+
+# 수축 층의 그림: (a)–(c)는 `fig_algebra`와 같은 자료(이름만 새 용어), (d)는 E33의 전향 시험(ζ₀).
+M_ALGEBRA_STYLE = (("e32_b283_orth_mc", "Cantilever block, B = 283", "#86b6ef", "o"),
+                   ("e15r", "Cantilever block, B = 1,134", C_DIAG, "o"),
+                   ("e20r_b4", "Cantilever block, B = 4,536", "#104281", "o"),
+                   ("e32_tb_orth_mc", "T-bracket, B = 1,651", C_QR, "D"))
+E33_CALIB_NAMES = {"C1": "Cantilever block, B = 1,134", "C2": "Cantilever block, B = 283",
+                   "C3": "T-bracket, B = 1,651", "C4": "Cantilever block, B = 4,536 (surrogate)"}
+E33_NAMES = {"thick": "Thick block", "bilayer": "Two-layer block"}
+
+
+def e33_chain_points(e33_dir: str = E33_DIR, min_stage: int = 3) -> list:
+    """E33 주 규칙(chain)의 점 — (구조, 단계, ζ₀, 분류, 정확 시드, 센 시드). 단계 k는 단계 1..k−1이 모두 정확한 시드만 센다
+    (등록 판정 스크립트 `paperC_E33_judgment.py`의 `chain_counts`와 같은 규칙). 단계 2(ζ₀ ≈ 10⁻³²)는 그리지 않는다."""
+    acc = {(r["geometry"], int(r["stage"]), int(r["seed"])): r["accurate"] == "True"
+           for r in _read_csv(e33_dir, "results.csv")}
+    seeds = sorted({s for _, _, s in acc})
+    out = []
+    for p in _read_csv(e33_dir, "predictions_chain.csv"):
+        g, k = p["structure"], int(p["stage"])
+        if k < min_stage:
+            continue
+        kept = [s for s in seeds if all(acc[(g, j, s)] for j in range(1, k))]
+        out.append((g, k, float(p["zeta0"]), p["cls"], int(sum(acc[(g, k, s)] for s in kept)), len(kept)))
+    return out
+
+
+def e33_calibration_points(e33_dir: str = E33_DIR) -> list:
+    """보정 13점 — (실행 라벨, 단계, ζ₀, 정확 시드, 센 시드)."""
+    return [(r["run"], int(r["stage"]), float(r["zeta0"]), int(r["accurate"]), int(r["n"]))
+            for r in _read_csv(e33_dir, "calib_chain.csv")]
+
+
+def m_fig_algebra(data_dir: str = DATA_DIR, outdir: str = FIG_DIR, e33_dir: str = E33_DIR) -> str:
+    """수축 층 — (a) 저장 시 직교화한 함수의 훈련 표본 드리프트와 B(외팔 블록, T-브래킷은 빈 표식); (b) 같은 새 표본에서
+    식 (3)과 식 (2)의 학습 몫 비와 잔차 질량 ζ, 띠 1 − c_eff ζ/(1 + ζ)(c_eff는 셀 평균에서 푼 계수, `algebra_band`); (c) 단계
+    출력의 남은 질량(셀마다); (d) 잔차 질량 지표 ζ₀의 전향 시험 — 보정 13점(회색)과 E33의 두 구조 8점(검정, 분류된 점은 찬
+    표식·예측 없음은 빈 표식), 문턱 τ_lo·τ_hi."""
+    from matplotlib.ticker import NullFormatter
+    recs = {t: _jsonl(data_dir, f"p5_neural_{t}_records.jsonl") for _, _, ts, te in ALGEBRA_RUNS for t in (ts, te) if t}
+    mech = _read_csv(data_dir, "p5_exploit_e32_mechanism.csv")
+    fig = plt.figure(figsize=(M_W, 7.8))
+    gs = fig.add_gridspec(3, 2, height_ratios=[1, 1.0, 0.98], width_ratios=[1, 1.2], hspace=0.6, wspace=0.27)
+    ax_a, ax_b = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1])
+    ax_c, ax_d = fig.add_subplot(gs[1, :]), fig.add_subplot(gs[2, :])
+
+    ax = ax_a
+    base = [(B, ts) for g, B, ts, _ in ALGEBRA_RUNS if g == "Baseline"]
+    lo4 = None
+    for m, mk in ALGEBRA_MARKERS.items():
+        pts = sorted((B, float(np.median([r["batch_offdiag"] for r in recs[ts] if r["mode"] == m]))) for B, ts in base)
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], color=C_DIAG, lw=1.2, marker=mk, ms=4.6,
+                markeredgecolor="white", markeredgewidth=0.6, zorder=3)
+        ax.text(pts[-1][0] * 1.13, pts[-1][1], f"mode {m}", fontsize=M_NOTE, color=INK_MUTED, ha="left", va="center")
+        tb = float(np.median([r["batch_offdiag"] for r in recs["e32_tb_orth_mc"] if r["mode"] == m]))
+        ax.scatter([1651], [tb], marker=mk, s=22, facecolor="white", edgecolor=C_DIAG, linewidth=0.9, zorder=4)
+        lo4 = pts[0][1] if m == 4 else lo4
+    ref_B = np.array([283, 4536], dtype=float)
+    ax.plot(ref_B, lo4 * 0.62 * np.sqrt(283 / ref_B), color=INK_MUTED, lw=0.9, ls="--", zorder=2)
+    ax.text(300, 0.0092, "dashed: slope −1/2", fontsize=M_NOTE, color=INK_MUTED, ha="left", va="bottom")
+    ax.scatter([], [], marker="o", s=20, facecolor="white", edgecolor=C_DIAG, label="T-bracket, B = 1,651")
+    ax.legend(fontsize=M_NOTE, frameon=False, loc="upper right", handletextpad=0.3, borderaxespad=0.1)
+    ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xticks([283, 1134, 4536]); ax.set_xticklabels(["283", "1,134", "4,536"])
+    ax.set_yticks([0.01, 0.02, 0.05, 0.1]); ax.set_yticklabels(["0.01", "0.02", "0.05", "0.1"])
+    for axis in (ax.xaxis, ax.yaxis):
+        axis.set_minor_formatter(NullFormatter())
+    ax.set_xlim(200, 11000); ax.set_ylim(0.008, 0.17)
+    ax.set_xlabel("Training sample size B", fontsize=M_LABEL)
+    ax.set_ylabel("Drift max$_{i≠j}$|$C_{ij}$|, seed median", fontsize=M_LABEL)
+    _panel(ax, "a")
+
+    ax = ax_b
+    c_lo, c_hi = algebra_band(mech)
+    zz = np.logspace(np.log10(ALGEBRA_ZETA_FLOOR), np.log10(200.0), 400)
+    ax.fill_between(zz, 1.0 - c_hi * zz / (1.0 + zz), 1.0 - c_lo * zz / (1.0 + zz), color=INK_MUTED, alpha=0.12,
+                    linewidth=0, zorder=1)
+    ax.text(1.6, 0.86, f"band: 1 − c$_{{\\rm eff}}$ζ/(1 + ζ),\nc$_{{\\rm eff}}$ = {c_lo:.2f} to {c_hi:.2f}",
+            fontsize=M_NOTE, color=INK_MUTED, ha="left", va="center", linespacing=1.3)
+    for src, label, color, mk in M_ALGEBRA_STYLE:
+        rs = [r for r in mech if r["source"] == src and int(r["stage"]) >= 4]
+        x = np.array([max(float(r["leak_mean"]), ALGEBRA_ZETA_FLOOR) for r in rs])
+        y = np.array([float(r["ratio_mean"]) for r in rs])
+        a = np.array([r["accurate"] == "True" for r in rs])
+        s = 12 if mk == "o" else 10
+        ax.scatter(x[a], y[a], s=s, marker=mk, color=color, edgecolor="white", linewidth=0.25, alpha=0.95, zorder=3)
+        ax.scatter(x[~a], y[~a], s=s, marker=mk, facecolor="white", edgecolor=color, linewidth=0.75, zorder=3)
+        ax.scatter([], [], s=s, marker=mk, color=color, label=label)
+    ax.axhline(1.0, color="#cfcfca", lw=0.8, zorder=1)
+    ax.axvline(1.0, color=INK_MUTED, lw=0.8, ls=":", zorder=2)
+    ax.set_xscale("log")
+    ax.set_xlim(ALGEBRA_ZETA_FLOOR * 0.6, 200.0)
+    ax.set_xticks([1e-6, 1e-4, 1e-2, 1.0, 1e2])
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.legend(fontsize=6.4, frameon=False, loc="lower left", handletextpad=0.1, borderaxespad=0.1, labelspacing=0.3)
+    ax.set_ylim(0.0, 1.06)
+    ax.set_xlabel("Residual mass ζ, relative to the exactly subtracted output", fontsize=M_LABEL)
+    ax.set_ylabel("Training quotient, Eq. (3) / Eq. (2)", fontsize=M_LABEL)
+    _panel(ax, "b")
+
+    ax = ax_c
+    rng = np.random.default_rng(5)
+    xt, xl, x0 = [], [], 0.0
+    names = {"Baseline": "Cantilever block"}
+    for g, B, ts, te in ALGEBRA_RUNS:
+        for m in (4, 5, 6):
+            for tag, color, dx in ((te, C_EXACT, -0.17), (ts, C_DIAG, 0.17)):
+                if tag is None:
+                    continue
+                rs = [r for r in recs[tag] if r["mode"] == m]
+                y = np.array([max(float(r["projected_mass_fraction"]), 1e-5) for r in rs])
+                a = np.array([_acc(r) for r in rs])
+                xx = x0 + dx + rng.uniform(-0.09, 0.09, size=len(rs))
+                ax.scatter(xx[a], y[a], s=8, marker=ALGEBRA_MARKERS[m], color=color, edgecolor="white", linewidth=0.25,
+                           alpha=0.9, zorder=3)
+                ax.scatter(xx[~a], y[~a], s=8, marker=ALGEBRA_MARKERS[m], facecolor="white", edgecolor=color,
+                           linewidth=0.65, zorder=3)
+            xt.append(x0); xl.append(str(m))
+            x0 += 1.0
+        ax.text(x0 - 2.0, 2.4, f"{names.get(g, g)}, B = {B:,}", fontsize=M_NOTE, color=INK, ha="center", va="bottom")
+        x0 += 0.6
+    ax.axhline(ALGEBRA_MASS_LINE, color=INK_MUTED, lw=0.8, ls=":", zorder=2)
+    ax.set_yscale("log")
+    ax.set_ylim(1e-4 * 0.8, 7.0)
+    ax.set_yticks([1e-4, 1e-3, 1e-2, 1e-1, 1.0])
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.set_xticks(xt); ax.set_xticklabels(xl)
+    ax.set_xlim(-0.6, x0 - 0.9)
+    ax.set_xlabel("Mode of the stage", fontsize=M_LABEL)
+    ax.set_ylabel("Remaining mass χ", fontsize=M_LABEL)
+    _panel(ax, "c")
+    handles = [plt.Line2D([], [], ls="none", marker="o", color=C_DIAG, ms=4,
+                          label="Orthogonalization at storage, Eq. (3)"),
+               plt.Line2D([], [], ls="none", marker="o", color=C_EXACT, ms=4,
+                          label="Projection in the current quadrature, Eq. (2)"),
+               plt.Line2D([], [], ls="none", marker="o", markerfacecolor="white", markeredgecolor=INK_MUTED, ms=4,
+                          label="Hollow: inaccurate cell")]
+    ax.legend(handles=handles, fontsize=M_NOTE, frameon=False, loc="upper center", ncol=3, handletextpad=0.2,
+              bbox_to_anchor=(0.5, -0.2), columnspacing=1.4)
+
+    ax = ax_d
+    with open(os.path.join(e33_dir, "thresholds_chain.json"), encoding="utf-8") as f:
+        thr = json.load(f)
+    lo_t, hi_t = float(thr["tau_lo"]), float(thr["tau_hi"])
+    x_lo, x_hi = 2e-10, 5e-2
+    ax.axvspan(x_lo, lo_t, color=_tint(C_DIAG, 0.93), lw=0, zorder=0)
+    ax.axvspan(hi_t, x_hi, color=_tint(C_EXACT, 0.92), lw=0, zorder=0)
+    sci = lambda v: f"{v / 10 ** np.floor(np.log10(v)):.1f} × 10$^{{{int(np.floor(np.log10(v)))}}}$"
+    ax.axvline(lo_t, color=INK, lw=0.9, ls="--", zorder=2)
+    ax.axvline(hi_t, color=INK, lw=0.9, ls="--", zorder=2)
+    ax.text(lo_t / 1.25, 1.115, f"τ$_{{\\rm lo}}$ = {sci(lo_t)}", fontsize=M_NOTE, color=INK, ha="right", va="center")
+    ax.text(hi_t * 1.25, 1.115, f"τ$_{{\\rm hi}}$ = {sci(hi_t)}", fontsize=M_NOTE, color=INK, ha="left", va="center")
+    ax.text(4e-8, 0.66, "predicted safe\n(at least 0.90 accurate)", fontsize=M_NOTE, color=C_DIAG, ha="center",
+            va="center", linespacing=1.2)
+    ax.text(5.5e-3, 0.66, "predicted failing\n(at most 0.50 accurate)", fontsize=M_NOTE, color=C_EXACT, ha="center",
+            va="center", linespacing=1.2)
+    for yv in (thr["SAFE"], thr["FAIL"]):
+        ax.axhline(float(yv), color=INK_MUTED, lw=0.8, ls=":", zorder=1)
+    cal = e33_calibration_points(e33_dir)
+    ax.scatter([p[2] for p in cal], [p[3] / p[4] for p in cal], s=22, marker="o", color="#9a9892", edgecolor="white",
+               linewidth=0.4, zorder=3)
+    pts = e33_chain_points(e33_dir)
+    for g, k, z, cls, acc_n, n in pts:
+        mk = "D" if g == "thick" else "^"
+        filled = cls in ("safe", "fail")
+        ax.scatter([z], [acc_n / n], s=30 if mk == "^" else 22, marker=mk, color=INK if filled else "white",
+                   edgecolor=INK, linewidth=0.9, zorder=4)
+    notes = {("bilayer", 6): ("two-layer, stage 6:\n0 of 10 accurate", (1.1e-3, 0.40), "left"),
+             ("bilayer", 5): ("two-layer, stage 5:\n10 of 20 accurate", (4.5e-5, 0.33), "right"),
+             ("thick", 5): ("thick, stage 5:\n17 of 20 accurate", (4.5e-5, 0.76), "right")}
+    for g, k, z, cls, acc_n, n in pts:
+        if (g, k) in notes:
+            txt, xy, ha = notes[(g, k)]
+            ax.annotate(txt, xy=(z, acc_n / n), xytext=xy, fontsize=6.4, color=INK, ha=ha, va="center", zorder=6,
+                        arrowprops=dict(arrowstyle="-", color=INK_MUTED, lw=0.6, shrinkA=1, shrinkB=3))
+    handles = [plt.Line2D([], [], ls="none", marker="o", color="#9a9892", ms=4.4,
+                          label="Calibration: cantilever block and T-bracket, 13 stages"),
+               plt.Line2D([], [], ls="none", marker="D", color=INK, ms=4, label="Thick block"),
+               plt.Line2D([], [], ls="none", marker="^", color=INK, ms=4.6, label="Two-layer block"),
+               plt.Line2D([], [], ls="none", marker="D", markerfacecolor="white", markeredgecolor=INK, ms=4,
+                          label="Open: between the thresholds, no prediction")]
+    ax.legend(handles=handles, fontsize=M_NOTE, frameon=False, loc="upper center", ncol=2, handletextpad=0.2,
+              bbox_to_anchor=(0.5, -0.2), columnspacing=1.4)
+    ax.set_xscale("log")
+    ax.set_xlim(x_lo, x_hi)
+    ax.set_ylim(-0.06, 1.17)
+    ax.set_yticks([0, 0.5, 0.9, 1.0])
+    ax.set_yticklabels(["0", "0.50", "0.90", "1"])
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel("Residual-mass index ζ₀ of the consistent solution, seed median", fontsize=M_LABEL)
+    ax.set_ylabel("Accurate fraction\nof counted seeds", fontsize=M_LABEL)
+    _panel(ax, "d")
+    for a in (ax_a, ax_b, ax_c, ax_d):
+        _m_axes(a)
+    return _save(fig, outdir, "p5m_fig_algebra.png")
+
+
+def m_fig_order_check(data_dir: str = DATA_DIR, outdir: str = FIG_DIR) -> str:
+    """순서 검사 — `fig_order_check`와 같은 자료(`p5_posthoc_order_drops.csv`)를 190 mm 폭으로. 단계마다 뒤의
+    세분 안정 단계 가운데 가장 깊은 하강 1 − Λ_later/Λ_stage: (a) 전 구간, (b) 0 근처(등록 문턱 t = 0.05, 식 (9)의 조건부 문턱
+    0.0528, 0.01). 행과 마커가 부류를 싣고 색은 보조다."""
+    groups = _order_rows(data_dir)
+    rng = np.random.default_rng(7)
+    n = len(groups)
+    fig, axes = plt.subplots(1, 2, figsize=(M_W, 3.05), sharey=True, gridspec_kw={"width_ratios": [1.1, 1]})
+    pct = plt.FuncFormatter(lambda v, _: f"{v:.0%}" if abs(v) > 1e-12 else "0")
+    for ax, (lo, hi) in zip(axes, (ORDER_FULL, ORDER_ZOOM)):
+        if ax is axes[1]:
+            ax.axvspan(0.0, ORDER_T, color=BAND, alpha=0.55, lw=0, zorder=0)
+        for i, (name, x, color, marker, filled) in enumerate(groups):
+            y = n - 1 - i
+            inside = (x >= lo) & (x <= hi)
+            yy = y + rng.uniform(-0.22, 0.22, size=int(inside.sum()))
+            ax.scatter(x[inside], yy, s=10, marker=marker, color=color if filled else "white",
+                       edgecolor=color if not filled else "white", linewidth=0.8 if not filled else 0.3,
+                       alpha=0.85, zorder=3)
+            n_left, n_right = int((x < lo).sum()), int((x > hi).sum())
+            if n_left:
+                ax.text(lo + 0.004 * (hi - lo), y + 0.38, f"◂ {n_left} further left", fontsize=6.2, color=INK_MUTED,
+                        ha="left", va="center")
+            if n_right:
+                ax.text(hi - 0.004 * (hi - lo), y, f"{n_right} ▸", fontsize=6.2, color=INK_MUTED, ha="right",
+                        va="center")
+        ax.axvline(0.0, color="#cfcfca", lw=0.8, zorder=1)
+        ax.axvline(ORDER_T, color=INK, lw=1.0, zorder=2)
+        ax.set_xlim(lo, hi)
+        ax.xaxis.set_major_formatter(pct)
+        ax.set_xlabel("Deepest drop 1 − Λ$_{later}$ / Λ$_{stage}$", fontsize=M_LABEL)
+    ax = axes[1]
+    ax.axvline(0.01, color=INK_MUTED, lw=0.9, ls=":", zorder=2)
+    ax.axvline(ORDER_T_CERT, color=INK, lw=0.9, ls="--", zorder=2)
+    top = n - 0.02
+    ax.text(0.01 - 0.0012, n - 1.4, "0.01", fontsize=6.4, color=INK_MUTED, ha="right", va="center")
+    ax.text(ORDER_T - 0.0015, top, "t = 0.05", fontsize=6.4, color=INK, ha="right", va="top")
+    ax.text(ORDER_T_CERT + 0.0015, top, "certifies\ne$_λ$ > 0.05", fontsize=6.4, color=INK, ha="left", va="top")
+    ax.text(0.031, -0.72, "≤ t:\nnot flagged", fontsize=6.2, color=INK_MUTED, ha="center", va="center")
+    axes[0].text(ORDER_T + 0.012, top, "t = 0.05", fontsize=6.4, color=INK, ha="left", va="top")
+    axes[0].set_yticks(range(n))
+    axes[0].set_yticklabels([f"{g[0]} ({len(g[1])})" for g in groups][::-1], fontsize=M_TICK)
+    axes[0].set_ylim(-1.0, n + 0.05)
+    _panel(axes[0], "a")
+    _panel(axes[1], "b")
+    for a in axes:
+        _m_axes(a, grid="x")
+    fig.tight_layout(w_pad=0.6)
+    return _save(fig, outdir, "p5m_fig_order_check.png")
+
+
+# 재표본 구성의 구조별 판독. 수는 커밋된 산출물에서 읽는다: 단계 순서·정렬은 `p5_posthoc.json`의
+# order_check(first_pass, original), Rayleigh–Ritz는 `p5_exploit_rr_first_pass_e28a.json`(보충 표 S25와 같은 값).
+M_RR_KEYS = {"(i)": "first (i)", "(ii)": "first (ii)", "(iii)": "first (iii)", "(iv)": "first (iv)",
+             "(v)": "first (v)", "(vi)": "first (vi)", "(vii)": "first (vii)", "(viii)": "first (viii) raw"}
+M_OC_KEYS = {"(viii)": "(viii) raw"}
+
+
+def m_readout_rows(data_dir: str = DATA_DIR) -> list:
+    """(라벨, 셀 수, 계산된 그대로, 정렬, RR, RR 안정) — 여덟 구조의 합, 초기 구성의 합, 구조별 재표본 구성."""
+    with open(os.path.join(data_dir, "p5_posthoc.json"), encoding="utf-8") as f:
+        oc = json.load(f)["order_check"]
+    with open(os.path.join(data_dir, "p5_exploit_rr_first_pass_e28a.json"), encoding="utf-8") as f:
+        rr = json.load(f)
+    per = []
+    for key, name in M_STRUCTURES:
+        v = oc["first_pass"]["ladders"][M_OC_KEYS.get(key, key)]
+        r = rr[M_RR_KEYS[key]]
+        if r["first_accurate"] != v["accurate"] or r["sorted_accurate"] != v["reordered_accurate"]:
+            raise ValueError(f"{key}: order_check와 RR 판독의 계산된 그대로·정렬 수가 다르다")
+        per.append((f"{key} {name}", 120, v["accurate"], v["reordered_accurate"], r["rr_accurate"],
+                    r["rr_accurate_stable"]))
+    tot = tuple(sum(p[i] for p in per) for i in range(1, 6))
+    orig = {k: v for k, v in oc["original"]["ladders"].items() if k != "(viii) normalized"}
+    o = (sum(v["cells"] for v in orig.values()), sum(v["accurate"] for v in orig.values()),
+         sum(v["reordered_accurate"] for v in orig.values()), None, None)
+    return [("Initial configuration", *o), ("Resampled configuration", *tot)] + per
+
+
+def m_fig_readouts(data_dir: str = DATA_DIR, outdir: str = FIG_DIR) -> str:
+    """재표본 구성의 정확 셀 비율: 단계 순서 그대로(빈 원), 감사 고유값 순 정렬(찬 원), 저장 출력의 스팬에서
+    Rayleigh–Ritz 추출(마름모, 행 아래). 위 두 행은 여덟 구조의 합(960셀; 초기 구성은 단계 순서와 정렬만), 아래는 구조별(120셀).
+    오른쪽 열에 세 수를 글자로 적는다. 비용 열은 없다."""
+    rows = m_readout_rows(data_dir)
+    fig, ax = plt.subplots(figsize=(M_W, 3.75))
+    y, ticks, labels = 0.0, [], []
+    heads = []
+    for i, (lab, n, comp, reo, rr_, rrs) in enumerate(rows):
+        if i == 0:
+            heads.append((y, "Eight structures (960 cells)")); y -= 0.85
+        if i == 2:
+            y -= 0.45; heads.append((y, "Resampled configuration (120 cells each)")); y -= 0.85
+        a, b = comp / n, reo / n
+        ax.plot([a, b], [y, y], color="#b9b8b2", lw=1.4, zorder=2, solid_capstyle="round")
+        ax.scatter([a], [y], s=24, marker="o", facecolor="white", edgecolor=INK_MUTED, linewidth=1.0, zorder=3)
+        ax.scatter([b], [y], s=20, marker="o", color=C_DIAG, edgecolor="white", linewidth=0.4, zorder=4)
+        if rr_ is not None:
+            ax.scatter([rr_ / n], [y - 0.27], s=13, marker="D", color=C_QR, edgecolor="white", linewidth=0.3, zorder=4)
+        nums = f"{comp:,} / {reo:,}" + ("" if rr_ is None else f" / {rr_:,}")
+        ax.text(1.015, y, nums, fontsize=M_TICK, color=INK, va="center", ha="left", transform=ax.get_yaxis_transform())
+        ticks.append(y); labels.append(lab)
+        y -= 1.0
+    for yh, g in heads:
+        ax.text(-0.005, yh, g, fontsize=M_TICK + 0.4, weight="bold", color=INK, va="center", ha="right",
+                transform=ax.get_yaxis_transform())
+    ax.text(1.015, heads[0][0], "As computed / reordered /\nRayleigh–Ritz", fontsize=6.4, color=INK_MUTED,
+            va="center", ha="left", transform=ax.get_yaxis_transform(), linespacing=1.15)
+    ax.set_yticks(ticks)
+    ax.set_yticklabels(labels, fontsize=M_TICK)
+    ax.set_ylim(y + 0.35, 0.55)
+    ax.set_xlim(0.5, 1.005)
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    ax.set_xlabel("Accurate cells", fontsize=M_LABEL)
+    handles = [plt.Line2D([], [], ls="none", marker="o", markerfacecolor="white", markeredgecolor=INK_MUTED, ms=5,
+                          label="As computed, in stage order"),
+               plt.Line2D([], [], ls="none", marker="o", color=C_DIAG, ms=5, label="Reordered by audit eigenvalue"),
+               plt.Line2D([], [], ls="none", marker="D", color=C_QR, ms=4, label="Rayleigh–Ritz in the stored span")]
+    ax.legend(handles=handles, fontsize=M_NOTE, frameon=False, loc="lower left", bbox_to_anchor=(0.0, 1.0), ncol=3,
+              handletextpad=0.3, columnspacing=1.2)
+    _m_axes(ax, grid="x")
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    fig.subplots_adjust(left=0.33, right=0.80, top=0.90, bottom=0.12)
+    return _save(fig, outdir, "p5m_fig_readouts.png")
+
+
+# E1 — L-브래킷, 초기 구성. 자료: `p5_exploit.e1_lbracket_profile`의 세 CSV와 실행 기록(e21lb_exact).
+E1_FIG_TAG = "e21lb_exact"
+E1_FIG_MODE = 4
+E1_FIG_SEED = None            # None이면 프로파일 CSV에 든 그 모드의 첫 시드(요약의 `profile_seed_roles` 참고)
+E1_PARTS = (("in_membrane", "membrane", C_EXACT, "-"), ("in_bending", "bending", C_DIAG, "-"),
+            ("out", "out-of-plane", "#8a8984", (0, (3, 2))))
+
+
+def _e1_profile(data_dir, mode, seed, arm=1):
+    rows = [r for r in _read_csv(data_dir, "p5_exploit_e1_lbracket_profile.csv") if int(r["mode"]) == mode
+            and int(r["arm"]) == arm]
+    net = [r for r in rows if r["source"] == "network" and int(r["seed"]) == seed]
+    fem = [r for r in rows if r["source"] == "fem"]
+    col = lambda rs, k: np.array([float(r[k]) for r in rs])
+    return col(net, "s"), {k: col(net, k) for k in ("total",) + STRAIN_PARTS_FIG}, col(fem, "s"), col(fem, "total")
+
+
+STRAIN_PARTS_FIG = ("in_membrane", "in_bending", "out", "cross")
+
+
+def _l_outline(ax, g, **kw):
+    L, b, a = float(g["L"]), float(g["b"]), float(g["a"])
+    ring = [(0.0, 0.0), (L, 0.0), (L, b + a), (L - b, b + a), (L - b, b), (0.0, b), (0.0, 0.0)]
+    ax.plot([p[0] for p in ring], [p[1] for p in ring], **kw)
+
+
+def m_fig_lbracket(data_dir: str = DATA_DIR, outdir: str = FIG_DIR, seed=None, mode: int = E1_FIG_MODE) -> str:
+    """L-브래킷(초기 구성: 가우스 격자족, 250회마다 재추첨, 식 (2)). (a) 평면 모양과 (b)의 선, 참조 FEM 모드
+    4·6의 형상; (b) 한 시드의 모드 4 단계 함수(마지막 훈련 격자의 정확 사영 계수로 고정)의 첫 팔 위 단위 길이당 변형률 에너지
+    (단위 질량당)와 막·굽힘·면외 몫, 마지막 훈련 격자의 팔 방향 Gauss 절점, 같은 선의 FEM 모드; (c) 모드 4의 20 시드에서 훈련
+    격자 고유값과 감사 고유값(참조 λ₄로 나눔)."""
+    from matplotlib.ticker import NullFormatter
+    with open(os.path.join(data_dir, "manifest_p5_exploit_e1_lbracket.json"), encoding="utf-8") as f:
+        man = json.load(f)
+    if seed is None:
+        seed = E1_FIG_SEED if E1_FIG_SEED is not None else int(man["profile_seeds"][str(mode)][0])
+    seed = int(seed)
+    with open(os.path.join(data_dir, "p5_reference_e21_lbracket.json"), encoding="utf-8") as f:
+        ref = json.load(f)
+    g = ref["geometry"]
+    lamref = {int(m["mode"]): float(m["lam_star"]) for m in ref["modes"]}
+    chars = {int(m["mode"]): (m["character"], m["dominant"]) for m in ref["modes"]}
+    recs = [r for r in _jsonl(data_dir, f"p5_neural_{E1_FIG_TAG}_records.jsonl") if r["mode"] == mode]
+    summ = {(int(r["mode"]), int(r["seed"]), int(r["arm"])): r for r in _read_csv(data_dir,
+                                                                                   "p5_exploit_e1_lbracket_summary.csv")}
+    fig = plt.figure(figsize=(M_W, 4.85))
+    gs = fig.add_gridspec(2, 3, height_ratios=[0.82, 1.25], width_ratios=[1.0, 1.0, 1.0], hspace=0.38, wspace=0.32)
+    # (a) 평면 모양
+    ax = fig.add_subplot(gs[0, 0])
+    _l_outline(ax, g, color=INK, lw=1.0)
+    L, b, a, h = (float(g[k]) for k in ("L", "b", "a", "h"))
+    ax.fill_between([-0.035, 0.0], [-0.02, -0.02], [b + 0.02, b + 0.02], color=CLAMP, lw=0)
+    ax.plot([0.0, L - b], [b / 2, b / 2], color=C_EXACT, lw=1.6, solid_capstyle="butt")
+    ax.text((L - b) / 2, b / 2 - 0.025, "first arm: line of (b)", fontsize=6.4, color=C_EXACT, ha="center", va="top")
+    ax.annotate("", xy=(0.0, -0.07), xytext=(L - b, -0.07), arrowprops=dict(arrowstyle="<->", color=INK_MUTED, lw=0.7))
+    ax.text((L - b) / 2, -0.085, "0.80", fontsize=6.4, color=INK_MUTED, ha="center", va="top")
+    ax.annotate("", xy=(L + 0.06, b), xytext=(L + 0.06, b + a), arrowprops=dict(arrowstyle="<->", color=INK_MUTED, lw=0.7))
+    ax.text(L + 0.075, b + a / 2, "0.50", fontsize=6.4, color=INK_MUTED, ha="left", va="center", rotation=90)
+    ax.annotate("", xy=(L - b, b + a + 0.05), xytext=(L, b + a + 0.05),
+                arrowprops=dict(arrowstyle="<->", color=INK_MUTED, lw=0.7))
+    ax.text(L - b / 2, b + a + 0.065, "0.20", fontsize=6.4, color=INK_MUTED, ha="center", va="bottom")
+    ax.text(0.03, b + 0.25, "thickness 0.10\nclamped at x = 0", fontsize=6.4, color=INK_MUTED, ha="left", va="center")
+    ax.set_xlim(-0.06, 1.16); ax.set_ylim(-0.17, 0.86)
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_title("(a) Plan view and reference modes", fontsize=M_TITLE, color=INK, pad=3, loc="left")
+    # (a) FEM 모드 4·6 — 도감과 같은 3D 그림(지배 성분 부류의 색)
+    shp = {}
+    for r in _read_csv(data_dir, "p5_exploit_e1_lbracket_shapes.csv"):
+        shp.setdefault((int(r["mode"]), int(r["block"])), []).append(
+            [float(r[k]) for k in ("x", "y", "z", "ux", "uy", "uz")])
+    from ..drivers import run_p5 as rp
+    blocks = rp.render_blocks(g)
+    cls_color = {"z": C_ZDOM, "y": C_YDOM, "x": C_XDOM}
+    for j, m in enumerate((4, 6)):
+        ax3 = fig.add_subplot(gs[0, j + 1], projection="3d")
+        ax3.patch.set_alpha(0.0)
+        A = [np.array(shp[(m, i)]) for i in range(len(blocks))]
+        amp = max(float(np.abs(x[:, 3:]).max()) for x in A)
+        F = np.concatenate([_block_faces((x[:, :3] + x[:, 3:] / amp * ATLAS_AMP).reshape(*bk[2], 3), frozenset(inner))
+                            for x, bk, inner in zip(A, blocks, L_INNER_FACES)])
+        ax3.add_collection3d(Poly3DCollection(F, facecolors=_shaded(F, cls_color[chars[m][1]]), edgecolors="none",
+                                              linewidths=0))
+        for p_, q_ in _outline_edges(g):
+            ax3.plot(*zip(p_, q_), color=OUTLINE, lw=0.4, ls=(0, (2, 2)))
+        pad = 0.03
+        ax3.add_collection3d(Poly3DCollection([np.array([[0, -pad, -pad], [0, b + pad, -pad], [0, b + pad, h + pad],
+                                                         [0, -pad, h + pad]])],
+                                              facecolors=CLAMP, edgecolors=CLAMP_EDGE, linewidths=0.4, alpha=0.9))
+        (x0, x1), (y0, y1), (z0, z1) = ATLAS_ROW_LIMITS["e21_lbracket"]
+        ax3.set_xlim(x0, x1); ax3.set_ylim(y0, y1); ax3.set_zlim(z0, z1)
+        ax3.set_box_aspect((x1 - x0, y1 - y0, z1 - z0), zoom=1.25)
+        ax3.set_proj_type("ortho")
+        ax3.view_init(elev=ATLAS_ROW_VIEW["e21_lbracket"][0], azim=ATLAS_ROW_VIEW["e21_lbracket"][1])
+        ax3.set_axis_off()
+        ch, dom = chars[m]
+        ax3.text2D(0.5, 0.0, f"Mode {m}: {ch} ({dom}), λ$_{m}$ = {lamref[m]:.3f}", transform=ax3.transAxes,
+                   fontsize=M_LABEL, color=INK, ha="center", va="top")
+    # (b) 첫 팔의 단위 길이당 에너지
+    ax = fig.add_subplot(gs[1, :2])
+    s, parts, sf, ef = _e1_profile(data_dir, mode, seed)
+    ax.plot(s, parts["total"], color="#bdbcb6", lw=2.6, zorder=2, label="total")
+    for k, lab, col, ls in E1_PARTS:
+        y = np.where(parts[k] > 0, parts[k], np.nan)
+        ax.plot(s, y, color=col, lw=0.9, ls=ls, zorder=3, label=lab)
+    ax.plot(sf, ef, color=INK, lw=0.9, ls=(0, (1, 1.5)), zorder=3, label=f"FEM mode {mode}")
+    nodes = np.array(man["last_grid_nodes"][f"m{mode}_arm1"], float)
+    en = np.interp(nodes, s, parts["total"])
+    ax.scatter(nodes, en, s=16, marker="o", facecolor="white", edgecolor=INK, linewidth=0.8, zorder=4,
+               label="Gauss nodes of the last training grid")
+    ax.set_yscale("log")
+    ylo = max(float(np.nanmin(np.where(parts["in_bending"] > 0, parts["in_bending"], np.nan))) * 0.5,
+              float(np.max(parts["total"])) * 1e-7)
+    ax.set_ylim(ylo, float(np.max(parts["total"])) * 3.0)
+    for xn in nodes:
+        ax.axvline(xn, color="#e1e0d9", lw=0.6, zorder=1)
+    ax.set_xlim(0.0, L - b)
+    ax.set_xlabel("Position x along the first arm (clamped end at 0, corner at 0.8)", fontsize=M_LABEL)
+    ax.set_ylabel("Strain energy per unit\nlength and unit mass", fontsize=M_LABEL)
+    srow = summ[(mode, seed, 1)]
+    ax.set_title(f"(b) Mode {mode}, seed {seed}: energy along the first arm", fontsize=M_TITLE, color=INK, pad=5,
+                 loc="left")
+    ax.legend(fontsize=6.3, frameon=False, loc="upper right", ncol=2, handlelength=1.8, columnspacing=0.8,
+              borderaxespad=0.1)
+    _m_axes(ax, grid=False)
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    # (c) 20 시드의 훈련 격자 고유값과 감사 고유값
+    ax = fig.add_subplot(gs[1, 2])
+    lr = lamref[mode]
+    rs = sorted(recs, key=lambda r: r["Lam"] / r["Lam_train"])
+    xs = np.arange(len(rs))
+    tr = np.array([r["Lam_train"] / lr for r in rs]); au = np.array([r["Lam"] / lr for r in rs])
+    for x_, t_, a_ in zip(xs, tr, au):
+        ax.plot([x_, x_], [t_, a_], color="#cfcfca", lw=1.0, zorder=2)
+    ax.scatter(xs, tr, s=16, marker="o", facecolor="white", edgecolor=C_EXACT, linewidth=0.9, zorder=3,
+               label="training grid")
+    ax.scatter(xs, au, s=14, marker="o", color=C_DIAG, edgecolor="white", linewidth=0.3, zorder=3,
+               label="audit grid")
+    k = [i for i, r in enumerate(rs) if int(r["seed"]) == seed][0]
+    ax.plot([k, k], [tr[k], au[k]], color=INK, lw=1.0, zorder=2)
+    ax.scatter([k, k], [tr[k], au[k]], s=60, marker="o", facecolor="none", edgecolor=INK, linewidth=0.8, zorder=4,
+               label=f"seed {seed}, shown in (b)")
+    ax.axhline(1.0, color=INK, lw=0.8, ls="--", zorder=1)
+    ax.text(len(rs) - 0.5, 1.12, f"λ$_{mode}$", fontsize=6.6, color=INK, ha="right", va="bottom")
+    l1 = lamref[1] / lr
+    ax.axhline(l1, color=INK_MUTED, lw=0.8, ls=":", zorder=1)
+    ax.text(len(rs) - 0.5, l1 * 1.12, "λ$_1$", fontsize=6.6, color=INK_MUTED, ha="right", va="bottom")
+    ax.set_yscale("log")
+    ax.set_xticks([])
+    ax.set_xlabel("Seeds, by audit-to-training ratio", fontsize=M_LABEL)
+    ax.set_ylabel(f"Eigenvalue / λ$_{mode}$", fontsize=M_LABEL)
+    n_below = int(sum(1 for r in recs if r["Lam_train"] < r["Lam_ref"]))
+    med = float(np.median([r["Lam"] / r["Lam_train"] for r in recs]))
+    ax.set_title(f"(c) Mode {mode}, {len(recs)} seeds", fontsize=M_TITLE, color=INK, pad=5, loc="left")
+    ax.legend(fontsize=6.3, frameon=False, loc="upper left", handletextpad=0.2, borderaxespad=0.2,
+              title=f"{n_below} of {len(recs)} training values below λ$_{mode}$\nmedian audit/training ratio: {med:.0f}",
+              title_fontsize=6.3, alignment="left")
+    ax.set_ylim(0.006, 5000)
+    _m_axes(ax, grid="y")
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    return _save(fig, outdir, "p5m_fig_lbracket.png")
+
+
+# 보충 그림에 다시 쓰는 앞 판의 그림 가운데 옛 용어가 든 것 — 그린 뒤 글자만 바꿔 `p5m_` 이름으로 저장한다(원 함수·`ALL`은 그대로).
+M_RELABEL = {
+    "p5m_fig_ladder": (fig_ladder, (("(b) Ladder tail spread per cell", "(b) Tail spread of the refinement test"),
+                                    ("Ladder tail spread s", "Tail spread s"))),
+    "p5m_fig_modes3d_plain": (fig_modes3d_plain, (("Baseline", "Cantilever"), ("Two layers", "Two-layer"))),
+}
+
+
+def _relabel_render(name: str, data_dir: str = DATA_DIR, outdir: str = FIG_DIR) -> str:
+    """원 함수를 그대로 부르되 저장 직전에 글자를 바꾸고 `name`.png로 저장한다 — 원 파일 이름은 쓰지 않는다."""
+    import matplotlib.text as mtext
+    fn, mapping = M_RELABEL[name]
+    g = globals()
+    orig = g["_save"]
+
+    def patched(fig, od, _old_name):
+        for t in fig.findobj(mtext.Text):
+            txt = t.get_text()
+            for a_, b_ in mapping:
+                txt = txt.replace(a_, b_)
+            t.set_text(txt)
+        return orig(fig, outdir, f"{name}.png")
+
+    g["_save"] = patched
+    try:
+        return fn(data_dir, outdir)
+    finally:
+        g["_save"] = orig
+
+
+def m_fig_ladder(data_dir: str = DATA_DIR, outdir: str = FIG_DIR) -> str:
+    return _relabel_render("p5m_fig_ladder", data_dir, outdir)
+
+
+def m_fig_modes3d_plain(data_dir: str = DATA_DIR, outdir: str = FIG_DIR) -> str:
+    return _relabel_render("p5m_fig_modes3d_plain", data_dir, outdir)
+
+
+MANUSCRIPT = {"p5m_fig_pipeline": m_fig_pipeline, "p5m_fig_lbracket": m_fig_lbracket, "p5m_fig_algebra": m_fig_algebra,
+              "p5m_fig_order_check": m_fig_order_check, "p5m_fig_readouts": m_fig_readouts,
+              "p5m_fig_ladder": m_fig_ladder, "p5m_fig_modes3d_plain": m_fig_modes3d_plain}
+
+
+# L-브래킷의 두 실패. 위 줄은 (a) 초기 구성에서 모드 4의 20 시드 훈련·감사 고유값, (b) 한 시드의 첫 팔
+# 위 에너지(`p5_exploit.e1_lbracket_profile`)다. 아래 줄 (c)는 전체 폭에 치수를 적은 L-브래킷, 요청한 FEM 모드 6, 재표본 구성의
+# 단계 6 출력(`p5_exploit.e1_lbracket_stage6`)을 FEM 후처리처럼 — 변위 크기 색, 렌더 격자선(FEM 망이 아니다), 변형 전 모양 —
+# 그리고, 두 점의 운동 방향을 양방향 화살표로 단다(모드의 부호는 임의). 평면도 칸은 (c)의 치수로 옮겼다(2026-11-24).
+# (a)·(b)의 그리기는 `m_fig_lbracket`과 같다.
+# 2026-11-25: 같은 L-브래킷에서 두 실패가 고쳐지는 모습을 더한다 — (a)에 재표본 구성의 같은
+# 시드 감사 고유값(마름모), 넷째 줄 (d)에 단계 하나를 더한 실행(E29, `p5_exploit.e1_lbracket_stage7`)의 순서 검사, 재정렬로
+# 순위 6이 된 (c) 시드의 단계 7 출력((c)의 FEM 모드 6 바로 아래), 여섯 단계 대 일곱 출력 재정렬의 수. 위 세 줄의 인치 배치는
+# 그 전 판 그대로다.
+E1S6_FIG_TARGET = 8
+E1S6_FIG_AMP = 0.10                          # 칸마다 최대 변위를 길이의 10 %로
+E1S6_FIG_ARROW = 0.30                        # 방향 화살표의 길이
+E1S6_FIG_VIEW = (35, -60)                    # (고도각, 방위각), 정사영
+E1S6_FIG_LIMITS = ((-0.06, 1.16), (-0.16, 0.84), (-0.10, 0.24))
+E1S6_FIG_POINTS = ((1.0, 0.7, 0.1), (0.45, 0.0, 0.1))   # 둘째 팔 바깥 자유단 모서리(모드 6의 최대), 첫 팔 바깥 모서리 x = 0.45
+E1S6_FIG_CMAP = "viridis"                    # 순차·지각 균일(무지개 대신)
+C_FLAG = "#e34948"                           # 단계 출력이 요청 모드와 다르게 움직이는 점
+GEOM_FACE = "#d9d8d3"
+E1S6_FIG_H = 6.8                             # 그림 높이(in) — (d)를 더했다(r8.4는 4.4)
+E1S6_FIG_ROWS = (0.528, 3.916)               # (a)–(c) 격자의 위·아래 끝을 그림 위에서 잰 in(r8.4의 4.4 in 그림과 같은 자리)
+E1S7_FIG_TOP = 1.80                          # (c) 칸 위에서 (d) 제목 띠 위까지(in)
+E1S7_FIG_JITTER = 0.18                       # (d) 왼쪽 칸에서 시드 점을 시드 번호 순으로 가로로 벌리는 반폭
+
+
+class _Arrow3D(FancyArrowPatch):
+    """3차원 두 점을 잇는 화살표 — 그릴 때 축의 투영으로 위치를 정한다."""
+
+    def __init__(self, p, q, **kw):
+        super().__init__((0.0, 0.0), (0.0, 0.0), **kw)
+        self._v3 = np.array([p, q], float).T
+
+    def do_3d_projection(self, renderer=None):
+        xs, ys, zs = proj3d.proj_transform(*self._v3, self.axes.M)
+        self.set_positions((xs[0], ys[0]), (xs[1], ys[1]))
+        return float(np.min(zs))
+
+
+def _at3d(ax3, p):
+    """`annotate`의 xycoords — 3차원 점 `p`를 그릴 때 투영한 화면 위치."""
+    p = np.asarray(p, float)
+
+    def f(renderer):
+        x2, y2, _ = proj3d.proj_transform(*p, ax3.M)
+        return Affine2D().translate(*ax3.transData.transform((x2, y2)))
+    return f
+
+
+def _m_view3d(ax3, zoom):
+    (x0, x1), (y0, y1), (z0, z1) = E1S6_FIG_LIMITS
+    ax3.set_xlim(x0, x1); ax3.set_ylim(y0, y1); ax3.set_zlim(z0, z1)
+    ax3.set_box_aspect((x1 - x0, y1 - y0, z1 - z0), zoom=zoom)
+    ax3.set_proj_type("ortho")
+    ax3.view_init(elev=E1S6_FIG_VIEW[0], azim=E1S6_FIG_VIEW[1])
+    ax3.set_axis_off()
+    ax3.patch.set_alpha(0.0)
+    ax3.computed_zorder = False              # 변형 전 모양 → 면 → 화살표 → 글자 순(면끼리는 깊이 정렬)
+    for a in (*ax3.collections, *ax3.lines, *ax3.patches, *ax3.texts):
+        a.set_clip_on(False)                 # 칸 사이 여백으로 넘쳐도 자르지 않는다
+    ax3.set_in_layout(False)                 # 빈 3차원 상자가 저장 여백을 늘리지 않게
+
+
+def _m_clamp(ax3, g):
+    b, h, pad = float(g["b"]), float(g["h"]), 0.03
+    ax3.add_collection3d(Poly3DCollection([np.array([[0, -pad, -pad], [0, b + pad, -pad], [0, b + pad, h + pad],
+                                                     [0, -pad, h + pad]])],
+                                          facecolors=CLAMP, edgecolors=CLAMP_EDGE, linewidths=0.4, alpha=0.9,
+                                          zorder=0.5))
+
+
+def _m_dim3d(ax3, p, q, off, label, xytext, ha="center", va="center", style="<|-|>,head_length=0.5,head_width=0.22"):
+    """치수선 — `p`–`q`를 `off`만큼 띄운 양방향 화살표(짧은 치수는 `style`="|-|…")와 보조선, 가운데 글자."""
+    p, q, off = (np.asarray(v, float) for v in (p, q, off))
+    for e in (p, q):
+        ax3.plot(*zip(e + 0.15 * off, e + 1.15 * off), color=INK_MUTED, lw=0.45, zorder=3)
+    ax3.add_artist(_Arrow3D(p + off, q + off, arrowstyle=style, mutation_scale=6, color=INK_MUTED, lw=0.6, zorder=3,
+                            shrinkA=0, shrinkB=0))
+    ax3.annotate(label, xy=(0, 0), xycoords=_at3d(ax3, 0.5 * (p + q) + off), xytext=xytext,
+                 textcoords="offset points", fontsize=6.4, color=INK_MUTED, ha=ha, va=va)
+
+
+def _m_lbracket_geometry(ax3, g, P0, blocks, zoom):
+    """치수를 적은 변형 전 L-브래킷 — 회색 면과 렌더 격자선, 고정단, (b)의 첫 팔(주황 선, 글자는 칸 머리), 좌표축."""
+    L, b, h, a = (float(g[k]) for k in ("L", "b", "h", "a"))
+    F = np.concatenate([_block_faces(x.reshape(*bk[2], 3), frozenset(inner))
+                        for x, bk, inner in zip(P0, blocks, L_INNER_FACES)])
+    _m_clamp(ax3, g)
+    ax3.add_collection3d(Poly3DCollection(F, facecolors=_shaded(F, GEOM_FACE), edgecolors=(0.15, 0.15, 0.15, 0.45),
+                                          linewidths=0.15, zorder=2))
+    ax3.plot([0.0, L - b], [b / 2, b / 2], [h, h], color=C_EXACT, lw=1.4, zorder=4, solid_capstyle="butt")
+    _m_dim3d(ax3, (0, 0, 0), (L - b, 0, 0), (0, -0.11, 0), f"{L - b:.2f}", (0, -5), va="top")
+    _m_dim3d(ax3, (L - b, b + a, h), (L, b + a, h), (0, 0.09, 0), f"{b:.2f}", (0, 5), va="bottom")
+    _m_dim3d(ax3, (L, b, 0), (L, b + a, 0), (0.09, 0, 0), f"{a:.2f}", (5, 0), ha="left")
+    _m_dim3d(ax3, (L, 0, 0), (L, 0, h), (0.09, 0, 0), f"{h:.2f}", (5, 0), ha="left", style="|-|,widthA=0.5,widthB=0.5")
+    o = np.array([0.02, 0.62, 0.0])
+    for k, lab in enumerate("xyz"):          # 좌표축
+        e = np.zeros(3)
+        e[k] = 0.11
+        ax3.add_artist(_Arrow3D(o, o + e, arrowstyle="-|>,head_length=0.4,head_width=0.2", mutation_scale=7,
+                                color=INK_MUTED, lw=0.6, zorder=5, shrinkA=0, shrinkB=0))
+        ax3.text(*(o + 1.45 * e), lab, fontsize=6.2, color=INK_MUTED, ha="center", va="center", zorder=6)
+    _m_view3d(ax3, zoom)
+
+
+def _m_lbracket_field(ax3, g, A, blocks, cmap, norm, color, marks, labels, ring, zoom):
+    """변형 형상 — 변위 크기 색과 렌더 격자선(칸마다 최대 변위로 정규화, `E1S6_FIG_AMP` 축척), 변형 전 모양은 옅은 회색.
+    `marks`의 (점, 변위)마다 운동 방향을 양방향 화살표로 달고(`ring`이면 고리를 더한다) `labels`의 (글자, 어긋남, 정렬)을
+    붙인다(글자가 None이면 화살표만)."""
+    umax = max(float(np.linalg.norm(x[:, 3:], axis=1).max()) for x in A)
+    ghost, faces, vals = [], [], []
+    for x, bk, inner in zip(A, blocks, L_INNER_FACES):
+        P0 = x[:, :3].reshape(*bk[2], 3)
+        U = (x[:, 3:] / umax).reshape(*bk[2], 3)
+        fq = _block_faces(np.concatenate([P0 + E1S6_FIG_AMP * U, np.linalg.norm(U, axis=-1)[..., None]], -1),
+                          frozenset(inner))
+        faces.append(fq[..., :3])
+        vals.append(fq[..., 3].mean(1))
+        ghost.append(_block_faces(P0, frozenset(inner)))
+    Fd, v = np.concatenate(faces), np.concatenate(vals)
+    light = np.array(ATLAS_LIGHT) / np.linalg.norm(ATLAS_LIGHT)
+    n = np.cross(Fd[:, 2] - Fd[:, 0], Fd[:, 3] - Fd[:, 1])
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-30
+    fc = np.clip(cmap(norm(v))[:, :3] * (0.80 + 0.20 * np.abs(n @ light))[:, None], 0.0, 1.0)
+    _m_clamp(ax3, g)
+    ax3.add_collection3d(Poly3DCollection(np.concatenate(ghost), facecolors=(0.80, 0.80, 0.78, 0.30),
+                                          edgecolors="none", linewidths=0, zorder=1))
+    for p_, q_ in _outline_edges(g):
+        ax3.plot(*zip(p_, q_), color=OUTLINE, lw=0.4, zorder=1.5)
+    ax3.add_collection3d(Poly3DCollection(Fd, facecolors=fc, edgecolors=(0.1, 0.1, 0.1, 0.30), linewidths=0.15,
+                                          zorder=2))
+    for (p, u), (label, xytext, ha) in zip(marks, labels):
+        q = p + E1S6_FIG_AMP * u             # 변형된 점
+        d = 0.5 * E1S6_FIG_ARROW * u / np.linalg.norm(u)
+        ar = _Arrow3D(q - d, q + d, arrowstyle="<|-|>,head_length=0.5,head_width=0.25", mutation_scale=7,
+                      color=color, lw=1.1, zorder=5, shrinkA=0, shrinkB=0)
+        ar.set_path_effects([pe.Stroke(linewidth=2.6, foreground="white"), pe.Normal()])
+        ax3.add_artist(ar)
+        if ring:
+            ax3.scatter(*q, s=330, facecolor="none", edgecolor=color, linewidth=0.8, zorder=4, depthshade=False)
+        if label:
+            ax3.annotate(label, xy=(0, 0), xycoords=_at3d(ax3, q), xytext=xytext, textcoords="offset points",
+                         fontsize=6.4, color=color, ha=ha, va="center", zorder=7,
+                         path_effects=[pe.withStroke(linewidth=2.2, foreground="white")])
+    _m_view3d(ax3, zoom)
+
+
+def stage6_rows(data_dir: str = DATA_DIR) -> list:
+    """`p5_exploit.e1_lbracket_stage6`의 시드별 식별 — (시드, 감사 Λ, 가장 맞는 모드, 그 모드와의 MAC, 지배 성분)."""
+    return [(int(r["seed"]), float(r["Lam"]), int(r["best_mode"]), float(r[f"mac_m{r['best_mode']}"]), r["dominant"])
+            for r in _read_csv(data_dir, "p5_exploit_e1_lbracket_stage6.csv")]
+
+
+def _shapes(data_dir, name):
+    """그림용 형상 {(출처, 모드): 블록마다 (n, 6) [x y z ux uy uz]} — 드라이버가 쓴 "shape" 파일."""
+    shp = {}
+    for r in _read_csv(data_dir, name):
+        shp.setdefault((r["source"], int(r["mode"])), {}).setdefault(int(r["block"]), []).append(
+            [float(r[k_]) for k_ in ("x", "y", "z", "ux", "uy", "uz")])
+    return {key: [np.array(v[i]) for i in sorted(v)] for key, v in shp.items()}
+
+
+def _stage6_shapes(data_dir):
+    """FEM 모드 6·8과 단계 6 출력 — `p5_exploit.e1_lbracket_stage6`의 "shape"."""
+    return _shapes(data_dir, "p5_exploit_e1_lbracket_stage6_shape.csv")
+
+
+def _stage7_shapes(data_dir):
+    """단계 하나를 더한 실행의 단계 7 출력 {("network", 7): …} — `p5_exploit.e1_lbracket_stage7`의 "shape"."""
+    return _shapes(data_dir, "p5_exploit_e1_lbracket_stage7_shape.csv")
+
+
+def _marks(shapes) -> dict:
+    """방향 화살표 — 형상마다 `E1S6_FIG_POINTS`에 가장 가까운 렌더 점과 그 점의 변위(형상의 최대 변위로 나눔)."""
+    out = {}
+    for key, A in shapes.items():
+        X = np.concatenate(A)
+        umax = float(np.linalg.norm(X[:, 3:], axis=1).max())
+        idx = [int(np.argmin(np.sum((X[:, :3] - np.array(p)) ** 2, axis=1))) for p in E1S6_FIG_POINTS]
+        out[key] = [(X[i, :3], X[i, 3:] / umax) for i in idx]
+    return out
+
+
+def stage6_marks(data_dir: str = DATA_DIR) -> dict:
+    """그림 1(c)의 방향 화살표(`_marks`)."""
+    return _marks(_stage6_shapes(data_dir))
+
+
+def stage7_marks(data_dir: str = DATA_DIR) -> dict:
+    """그림 1(d) 가운데 칸의 방향 화살표(`_marks`) — (c)와 같은 두 점."""
+    return _marks(_stage7_shapes(data_dir))
+
+
+def stage7_rows(data_dir: str = DATA_DIR) -> list:
+    """`p5_exploit.e1_lbracket_stage7`의 시드별 행 — 시드, 단계 6·7의 감사 Λ, 하강 1 − Λ₇/Λ₆, 단계 6의 울림, 단계 7의 식별
+    ("6" 또는 "mixture")과 FEM 모드 6과의 MAC."""
+    return [{"seed": int(r["seed"]), "Lam6": float(r["Lam6"]), "Lam7": float(r["Lam7"]), "drop": float(r["drop"]),
+             "flag6": r["flag6"] == "True", "ident7": r["ident7"], "mac7_m6": float(r["mac7_m6"])}
+            for r in _read_csv(data_dir, "p5_exploit_e1_lbracket_stage7.csv")]
+
+
+def _m_added_stage(fig, bb, H, x0s, w3, h3, zoom, g, blocks, cmap, norm, lamref, data_dir):
+    """그림 1(d) — 단계 하나를 더한 같은 L-브래킷(E29, `p5_exploit.e1_lbracket_stage7`). 왼쪽: 시드마다 단계 6·7의 감사 Λ(찬 원은
+    모드 6, 빈 원은 모드 6·7의 섞임)와 (c) 시드의 순서 검사 문턱 (1 − t)Λ₆; 가운데: 재정렬로 순위 6이 된 그 시드의 단계 7
+    출력((c)의 FEM 모드 6 바로 아래); 오른쪽: 여섯 단계(단계 순서)와 일곱 출력 재정렬의 수. 배치는 (c) 칸 위에서 잰 in이다."""
+    with open(os.path.join(data_dir, "manifest_p5_exploit_e1_lbracket_stage7.json"), encoding="utf-8") as f:
+        man = json.load(f)
+    rows, sm, t, s7 = stage7_rows(data_dir), man["summary"], float(man["t"]), int(man["show_seed"])
+    n, k = len(rows), [i for i, r in enumerate(rows) if r["seed"] == s7][0]
+    l6, l7 = np.array([r["Lam6"] for r in rows]), np.array([r["Lam7"] for r in rows])
+    mix = np.array([r["ident7"] != "6" for r in rows])
+    n6, nmix = int(np.sum(~mix)), int(np.sum(mix))
+    top = bb.y1 - E1S7_FIG_TOP / H
+    axd = fig.add_axes([bb.x0, top - 0.42 / H, bb.width, 0.42 / H])
+    axd.axis("off")
+    _panel(axd, "d")
+    heads = (f"Order check: stage 6 is flagged\nif Λ$_7$ < (1 − t) Λ$_6$, t = {t:g}",
+             f"Stage 7, seed {s7}, reordered to rank 6\nΛ = {l7[k]:.3f}; MAC {rows[k]['mac7_m6']:.3f} with FEM mode 6",
+             f"Modes 1–6 over the {n} seeds")
+    for x0, head in zip((x0s[0], x0s[1], 0.655), heads):      # 오른쪽 머리는 표의 왼쪽 끝에 맞춘다
+        axd.text(x0, 0.98, head, transform=axd.transAxes, fontsize=6.8, color=INK, ha="left", va="top",
+                 linespacing=1.3)
+    # 왼쪽 — 단계 6·7의 감사 Λ와 (c) 시드의 문턱
+    axl = fig.add_axes([bb.x0 + 0.05 * bb.width, top - 1.50 / H, 0.225 * bb.width, 0.98 / H])
+    jit = np.linspace(-E1S7_FIG_JITTER, E1S7_FIG_JITTER, n)     # 시드 번호 순(행은 시드 순)
+    for m_ in (6, 7, 8):
+        axl.axhline(lamref[m_], color="#9a9893", lw=0.7, ls=":", zorder=1)
+        axl.text(1.56, lamref[m_], f"λ$_{m_}$", fontsize=6.4, color=INK_MUTED, va="center", ha="left")
+    axl.plot([jit[k], 1 + jit[k]], [l6[k], l7[k]], color=INK_MUTED, lw=0.8, zorder=2)
+    axl.scatter(jit, l6, s=11, color=C_FLAG, edgecolor="white", linewidth=0.3, zorder=3)
+    axl.scatter(1 + jit[~mix], l7[~mix], s=11, color=INK, edgecolor="white", linewidth=0.3, zorder=3)
+    axl.scatter(1 + jit[mix], l7[mix], s=11, facecolor="white", edgecolor=INK, linewidth=0.8, zorder=3)
+    thr = (1 - t) * l6[k]
+    axl.plot([-0.45, 1.45], [thr, thr], color=C_FLAG, lw=0.8, ls=(0, (3, 2)), zorder=2)
+    axl.text(1.45, thr - 0.010, "(1 − t) Λ$_6$", fontsize=6.0, color=C_FLAG, va="top", ha="right")
+    n8 = sum(1 for r in stage6_rows(data_dir) if r[2] == E1S6_FIG_TARGET)
+    axl.set_xlim(-0.5, 1.5)
+    axl.set_ylim(min(lamref[6], float(l7.min())) - 0.045, float(l6.max()) + 0.10)
+    axl.set_xticks([0, 1])
+    axl.set_xticklabels([f"stage 6\nmode {E1S6_FIG_TARGET}: {n8}", f"stage 7\nmode 6: {n6}\n○ mixture: {nmix}"],
+                        fontsize=6.4, linespacing=1.2, va="top")
+    axl.set_ylabel("Audit eigenvalue Λ", fontsize=6.8)
+    axl.tick_params(labelsize=6.2)
+    _m_axes(axl, grid=False)
+    # 가운데 — 재정렬로 순위 6이 된 단계 7 출력, (c)의 FEM 모드 6 바로 아래
+    key = ("network", 7)
+    yc = top - 0.92 / H
+    _m_lbracket_field(fig.add_axes([bb.x0 + x0s[1] * bb.width, yc - 0.5 * h3, w3 * bb.width, h3], projection="3d"), g,
+                      _stage7_shapes(data_dir)[key], blocks, cmap, norm, INK, stage7_marks(data_dir)[key],
+                      (("moves normal to\nthe plate (z)", (-2, 24), "center"), (None, None, None)), False, zoom)
+    # 오른쪽 — 여섯 단계(단계 순서) 대 일곱 출력 재정렬
+    six, sev = sm["six_stages"], sm["seven_reordered"]
+    rows_t = (("stage 6 flagged, seeds", "—", f"{sm['flags_stage6']}"),
+              (f"accurate cells (of {6 * n})", f"{six['accurate']}", f"{sev['accurate']}"),
+              ("seeds, all six accurate", f"{six['all_accurate_seeds']}", f"{sev['all_accurate_seeds']}"),
+              ("inaccurate, not flagged", f"{six['silent']}", f"{sev['silent']}"),
+              ("cost, resampled run = 1", "1", f"{sm['cost_ratio']:.2f}"))
+    axt = fig.add_axes([bb.x0 + 0.655 * bb.width, top - 1.45 / H, 0.31 * bb.width, 0.95 / H])
+    axt.axis("off")
+    cx = (0.68, 0.92)
+    for c_, lab in zip(cx, ("six\nstages", "seven,\nreordered")):
+        axt.text(c_, 1.0, lab, fontsize=6.4, color=INK_MUTED, ha="center", va="top", transform=axt.transAxes,
+                 linespacing=1.2)
+    axt.plot([0, 1], [0.76, 0.76], color="#cfcfca", lw=0.6, transform=axt.transAxes)
+    for i, (lab, a_, b_) in enumerate(rows_t):
+        yy = 0.66 - 0.15 * i
+        axt.text(0.0, yy, lab, fontsize=6.6, color=INK, ha="left", va="center", transform=axt.transAxes)
+        axt.text(cx[0], yy, a_, fontsize=6.6, color=C_FLAG if i < 4 else INK, ha="center", va="center",
+                 transform=axt.transAxes)
+        axt.text(cx[1], yy, b_, fontsize=6.6, color=INK, ha="center", va="center", transform=axt.transAxes,
+                 fontweight="bold" if i < 4 else "normal")
+
+
+def m_fig_two_failures(data_dir: str = DATA_DIR, outdir: str = FIG_DIR, seed=None, mode: int = E1_FIG_MODE) -> str:
+    """L-브래킷에서 순차 신경 고유해석의 두 실패와 그 수리. (a) 초기 구성(가우스 격자족, 250회마다 재추첨,
+    식 (2))에서 모드 4의 20 시드 훈련 격자·감사 고유값(λ₄로 나눔)과 재표본 구성의 같은 시드 감사 고유값(마름모); (b) 한 시드의
+    모드 4 단계 함수(마지막 훈련 격자의 정확 사영 계수로 고정)의 첫 팔 위 단위 길이당 에너지와 막·굽힘·면외 몫, 마지막 훈련
+    격자의 팔 방향 Gauss 절점; (c) 치수를 적은 L-브래킷, 요청한 FEM 모드 6, 균일 표본을 매 반복 다시 뽑은 재표본 구성의 단계 6
+    출력(모드 8과의 MAC이 시드 중앙인 시드) — 변위 크기 색과 두 점의 운동 방향; (d) 단계 하나를 더한 같은 구성(`_m_added_stage`)."""
+    from matplotlib.ticker import NullFormatter
+    with open(os.path.join(data_dir, "manifest_p5_exploit_e1_lbracket.json"), encoding="utf-8") as f:
+        man = json.load(f)
+    with open(os.path.join(data_dir, "manifest_p5_exploit_e1_lbracket_stage6.json"), encoding="utf-8") as f:
+        man6 = json.load(f)
+    if seed is None:
+        seed = E1_FIG_SEED if E1_FIG_SEED is not None else int(man["profile_seeds"][str(mode)][0])
+    seed = int(seed)
+    with open(os.path.join(data_dir, "p5_reference_e21_lbracket.json"), encoding="utf-8") as f:
+        ref = json.load(f)
+    g = ref["geometry"]
+    L, b = float(g["L"]), float(g["b"])
+    lamref = {int(m["mode"]): float(m["lam_star"]) for m in ref["modes"]}
+    chars = {int(m["mode"]): m["character"] for m in ref["modes"]}
+    recs = [r for r in _jsonl(data_dir, f"p5_neural_{E1_FIG_TAG}_records.jsonl") if r["mode"] == mode]
+    H = E1S6_FIG_H
+    fig = plt.figure(figsize=(M_W, H))
+    outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 0.47], hspace=0.44, top=1 - E1S6_FIG_ROWS[0] / H,
+                             bottom=1 - E1S6_FIG_ROWS[1] / H)
+    top = outer[0].subgridspec(1, 2, width_ratios=[1.0, 1.0], wspace=0.26)
+    # (a) 20 시드의 훈련 격자 고유값과 감사 고유값
+    ax = fig.add_subplot(top[0])
+    lr = lamref[mode]
+    rs = sorted(recs, key=lambda r: r["Lam"] / r["Lam_train"])
+    xs = np.arange(len(rs))
+    tr = np.array([r["Lam_train"] / lr for r in rs]); au = np.array([r["Lam"] / lr for r in rs])
+    for x_, t_, a_ in zip(xs, tr, au):
+        ax.plot([x_, x_], [t_, a_], color="#cfcfca", lw=1.0, zorder=2)
+    ax.scatter(xs, tr, s=16, marker="o", facecolor="white", edgecolor=C_EXACT, linewidth=0.9, zorder=3,
+               label="training grid")
+    ax.scatter(xs, au, s=14, marker="o", color=C_DIAG, edgecolor="white", linewidth=0.3, zorder=3,
+               label="audit grid")
+    # 재표본 구성((c)·(d)의 실행)의 같은 시드 — 훈련·감사 값의 비가 1.06–1.07이라 로그 축에서 겹치므로 감사 값만 그린다
+    rsr = {int(r["seed"]): r for r in _jsonl(data_dir, f"p5_neural_{man6['tag']}_records.jsonl") if r["mode"] == mode}
+    ax.scatter(xs, [rsr[int(r["seed"])]["Lam"] / lr for r in rs], s=15, marker="D", color=INK, edgecolor="white",
+               linewidth=0.3, zorder=5, label="audit grid, resampled")
+    k = [i for i, r in enumerate(rs) if int(r["seed"]) == seed][0]
+    ax.plot([k, k], [tr[k], au[k]], color=INK, lw=1.0, zorder=2)
+    ax.scatter([k, k], [tr[k], au[k]], s=60, marker="o", facecolor="none", edgecolor=INK, linewidth=0.8, zorder=4,
+               label=f"seed {seed}, shown in panel b")
+    ax.axhline(1.0, color=INK, lw=0.8, ls="--", zorder=1)
+    ax.text(len(rs) - 0.5, 1.6, f"λ$_{mode}$", fontsize=6.6, color=INK, ha="right", va="bottom")   # 마름모 위
+    l1 = lamref[1] / lr
+    ax.axhline(l1, color=INK_MUTED, lw=0.8, ls=":", zorder=1)
+    ax.text(len(rs) - 0.5, l1 * 1.12, "λ$_1$", fontsize=6.6, color=INK_MUTED, ha="right", va="bottom")
+    ax.set_yscale("log")
+    ax.set_xticks([])
+    ax.set_xlabel("Seeds, by audit-to-training ratio", fontsize=M_LABEL)
+    ax.set_ylabel(f"Eigenvalue / λ$_{mode}$", fontsize=M_LABEL)
+    n_below = int(sum(1 for r in recs if r["Lam_train"] < r["Lam_ref"]))
+    med = float(np.median([r["Lam"] / r["Lam_train"] for r in recs]))
+    med_rs = float(np.median([r["Lam"] / r["Lam_train"] for r in rsr.values()]))
+    n_acc, n_rs = (int(sum(1 for r in rr_ if r["outcome"] == "correct")) for rr_ in (recs, rsr.values()))
+    _panel(ax, "a")
+    head = (f"initial: {n_below} of {len(recs)} training values below λ$_{mode}$,\n"
+            f"median audit/training ratio {med:.0f}, {n_acc} of {len(recs)} accurate\n"
+            f"resampled: ratio {med_rs:.2f}, {n_rs} of {len(rsr)} accurate")
+    ax.legend(fontsize=6.3, frameon=False, loc="upper left", handletextpad=0.2, borderaxespad=0.2, title=head,
+              title_fontsize=6.3, alignment="left")
+    ax.set_ylim(0.006, 2e5)                  # 범례(세 줄 머리 + 네 항목)가 시드 점 위에 오게
+    _m_axes(ax, grid="y")
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    # (b) 첫 팔의 단위 길이당 에너지
+    ax = fig.add_subplot(top[1])
+    s, parts, sf, ef = _e1_profile(data_dir, mode, seed)
+    ax.plot(s, parts["total"], color="#bdbcb6", lw=2.6, zorder=2, label="total")
+    for k_, lab, col, ls in E1_PARTS:
+        y = np.where(parts[k_] > 0, parts[k_], np.nan)
+        ax.plot(s, y, color=col, lw=0.9, ls=ls, zorder=3, label=lab)
+    ax.plot(sf, ef, color=INK, lw=0.9, ls=(0, (1, 1.5)), zorder=3, label=f"FEM mode {mode}")
+    nodes = np.array(man["last_grid_nodes"][f"m{mode}_arm1"], float)
+    en = np.interp(nodes, s, parts["total"])
+    ax.scatter(nodes, en, s=16, marker="o", facecolor="white", edgecolor=INK, linewidth=0.8, zorder=4,
+               label="Gauss nodes, last grid")
+    ax.set_yscale("log")
+    ylo = max(float(np.nanmin(np.where(parts["in_bending"] > 0, parts["in_bending"], np.nan))) * 0.5,
+              float(np.max(parts["total"])) * 1e-7)
+    ax.set_ylim(ylo, float(np.max(parts["total"])) * 40.0)
+    for xn in nodes:
+        ax.axvline(xn, color="#e1e0d9", lw=0.6, zorder=1)
+    ax.set_xlim(0.0, L - b)
+    ax.set_xlabel("Position x along the first arm", fontsize=M_LABEL)
+    ax.set_ylabel("Strain energy per unit\nlength and unit mass", fontsize=M_LABEL)
+    _panel(ax, "b")
+    ax.legend(fontsize=5.8, frameon=False, loc="upper right", ncol=3, handlelength=1.4, columnspacing=0.5,
+              handletextpad=0.5, borderaxespad=0.1)      # 축 안에 들도록(r9.10)
+    _m_axes(ax, grid=False)
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    # (c) 치수를 적은 L-브래킷, 요청한 FEM 모드 6, 재표본 구성의 단계 6 출력
+    rows6 = stage6_rows(data_dir)
+    s6 = int(man6["show_seed"])
+    _, lam6, best6, mac6, _ = [r for r in rows6 if r[0] == s6][0]
+    shapes, marks = _stage6_shapes(data_dir), stage6_marks(data_dir)
+    from ..drivers import run_p5 as rp
+    blocks = rp.render_blocks(g)
+    cmap, norm = colormaps[E1S6_FIG_CMAP], Normalize(0.0, 1.0)
+    bb = outer[1].get_position(fig)
+    axc = fig.add_axes([bb.x0, bb.y1 - 0.42 / H, bb.width, 0.42 / H])   # 제목·머리글 띠(저장 여백이 칸 아래로 늘지 않게)
+    axc.axis("off")
+    _panel(axc, "c")
+    # 3차원 축은 그림 높이만큼만(1.3 in) 잡고 확대로 크기를 맞춘다 — 저장 여백은 축 상자까지 넣기 때문이다
+    x0s, w3, zoom = (-0.01, 0.318, 0.646), 0.335, 1.55
+    h3, yc = 1.3 / H, bb.y1 - 0.92 / H     # 축 중심은 칸 위에서 0.92 in
+    heads = ("L-bracket, clamped at x = 0\norange: first arm, x of panel b",
+             f"Requested: FEM mode 6\n{chars[6]}, λ$_6$ = {lamref[6]:.3f}",
+             f"Stage 6 output, seed {s6}: Λ = {lam6:.3f}\nMAC {mac6:.3f} with FEM mode {best6} ({chars[best6]}, "
+             f"λ$_{best6}$ = {lamref[best6]:.3f})")
+    for x0, head in zip(x0s, heads):
+        axc.text(x0, 0.98, head, transform=axc.transAxes, fontsize=6.8, color=INK, ha="left", va="top",
+                 linespacing=1.3)
+    rects = [[bb.x0 + x0 * bb.width, yc - 0.5 * h3, w3 * bb.width, h3] for x0 in x0s]
+    _m_lbracket_geometry(fig.add_axes(rects[0], projection="3d"), g, [x[:, :3] for x in shapes[("fem", 6)]], blocks,
+                         zoom)
+    _m_lbracket_field(fig.add_axes(rects[1], projection="3d"), g, shapes[("fem", 6)], blocks, cmap, norm, INK,
+                      marks[("fem", 6)], (("moves normal to\nthe plate (z)", (-2, 24), "center"), (None, None, None)), False, zoom)
+    _m_lbracket_field(fig.add_axes(rects[2], projection="3d"), g, shapes[("network", 6)], blocks, cmap, norm, C_FLAG,
+                      marks[("network", 6)], (("moves in the\nplate plane (x)", (-8, 28), "center"), ("moves in the\nplate plane (y)", (-6, 26), "center")),
+                      True, zoom)
+    _m_added_stage(fig, bb, H, x0s, w3, h3, zoom, g, blocks, cmap, norm, lamref, data_dir)
+    cax = fig.add_axes([bb.x0 + 0.985 * bb.width, yc - 0.36 / H, 0.009, 0.72 / H])
+    cb = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax)
+    cb.set_label("|u| / max |u|", fontsize=6.6, color=INK, labelpad=2)
+    cb.set_ticks([0.0, 0.5, 1.0])
+    cb.ax.tick_params(labelsize=6.2, colors=INK_MUTED, length=2, width=0.5)
+    cb.outline.set_linewidth(0.4)
+    return _save(fig, outdir, "p5m_fig_two_failures.png")
+
+
+MANUSCRIPT["p5m_fig_two_failures"] = m_fig_two_failures
+
+
+# 계열 그림(2026-12-17) — 반사 계열 복구의 여유와 계열 병합의 순서. 학습·계산
+# 없이 커밋된 기록만 읽는다. (a)(b) E35 단계 6 후보: 표 4의 다섯 조건(첫 통과 = `run_p5_neural.E35_SOURCE`의 단계 6, q·p·m·mq =
+# `p5_neural_e35_*`)의 시드별 감사 Λ를 λ6에 대해 — minus만 mode 6에 서고, 기준 없는 선택(감사 Λ가 낮은 계열)의 여유가 원래
+# 브래킷 약 20 %, held-out 1–3 %다. (c) held-out L-브래킷 SF-2B(E38)에서 mode 6·7에 선 두 후보의 부호 있는 오차 Δ = Λ − λ와
+# 식 (14)의 경계 Δ6 − Δ7 = λ7 − λ6 — 그 위면 감사 Λ 순서가 뒤집힌다(시드 3).
+SECTOR_FIG_CONDS = (("first", "Full field", "independent"), ("q", "Full field", "paired"),
+                    ("p", "Plus sector", "independent"), ("m", "Minus sector", "independent"),
+                    ("mq", "Minus sector", "paired"))
+SECTOR_FIG_COLORS = {"Full field": "#8a8984", "Plus sector": C_EXACT, "Minus sector": C_DIAG}
+
+
+def e35_stage6_candidates(data_dir: str = DATA_DIR) -> dict:
+    """형상(lb05 = L-브래킷, lb04 = held-out) → {"lam": 참조 λ*, "conds": 조건 → {시드: 감사 Λ}, "margin": 시드 → (Λ_p − Λ_m)/Λ_m}.
+    참조는 E35 채점과 같은 파일(`e35_settings`의 `ref_name`)이다."""
+    from ..drivers import p5_stats as st
+    from ..drivers import run_p5_neural as run
+    out = {}
+    for s in run.E35_STRUCTURES:
+        ref = run._reference(data_dir, run.e35_settings(s, "m", data_dir=data_dir)["ref_name"])
+        recs = st.e35_records(data_dir, s)
+        recs["first"] = st.load(data_dir, run.E35_SOURCE[s]["tag"])
+        conds = {c: {int(r["seed"]): float(r["Lam"]) for r in recs[c] if int(r["mode"]) == run.E35_STAGE}
+                 for c, *_ in SECTOR_FIG_CONDS}
+        out[s] = {"lam": {int(k): float(v["lam_star"]) for k, v in ref.items()}, "conds": conds,
+                  "margin": {sd: (conds["p"][sd] - conds["m"][sd]) / conds["m"][sd] for sd in sorted(conds["m"])}}
+    return out
+
+
+def e38_merge_order(data_dir: str = DATA_DIR, structure: str = "lb04") -> dict:
+    """SF-2B(E38) 한 형상의 시드별 mode 6·7 후보(두 계열의 모든 단계 가운데 `mac_ref` 최댓값 모드가 6·7인 단 하나씩).
+    Δ6 = Λ − λ6, Δ7 = Λ − λ7, 간격 λ7 − λ6, 식 (14)를 어긴 시드(Δ6 − Δ7 ≥ 간격 ⇔ Λ6 ≥ Λ7), 상대 감사 여유 |Λ7 − Λ6|/min."""
+    from ..drivers import p5_stats as st
+    from ..drivers import run_p5_neural as run
+    lam = {int(k): float(v["lam_star"]) for k, v in run._reference(data_dir, run.E36_REF[structure]).items()}
+    cands = st.e36_cands(data_dir, structure, tag_of=run.e38_tag)
+    pick = {}
+    for sector, stages in cands.items():
+        for k, recs in enumerate(stages, start=1):
+            for r in recs:
+                mode = int(np.argmax(r["mac_ref"])) + 1
+                if mode in (6, 7):
+                    key = (int(r["seed"]), mode)
+                    if key in pick:
+                        raise ValueError(f"시드 {key[0]}에 mode {mode} 후보가 둘이다")
+                    pick[key] = (sector, k, float(r["Lam"]))
+    seeds = sorted({sd for sd, _ in pick})
+    if any((sd, m) not in pick for sd in seeds for m in (6, 7)):
+        raise ValueError("mode 6·7 후보가 빠진 시드가 있다")
+    d6 = {sd: pick[(sd, 6)][2] - lam[6] for sd in seeds}
+    d7 = {sd: pick[(sd, 7)][2] - lam[7] for sd in seeds}
+    gap = lam[7] - lam[6]
+    l6, l7 = ({sd: pick[(sd, m)][2] for sd in seeds} for m in (6, 7))
+    return {"lam": lam, "seeds": seeds, "d6": d6, "d7": d7, "gap": gap,
+            "sectors": {sd: pick[(sd, 6)][:2] + pick[(sd, 7)][:2] for sd in seeds},
+            "reversed": [sd for sd in seeds if l6[sd] >= l7[sd]],
+            "margin": {sd: abs(l7[sd] - l6[sd]) / min(l6[sd], l7[sd]) for sd in seeds}}
+
+
+def _sector_strips(ax, c, letter, note_xy):
+    """(a)(b) 한 형상: 조건마다 시드 20개를 띠로(채운 점 = 독립 표본, 빈 점 = 반사 쌍), plus·minus 독립 표본은 시드끼리 잇는다.
+    `note_xy`는 선택 여유 글자의 축 좌표다(형상마다 빈 곳이 다르다)."""
+    lam6 = c["lam"][6]
+    rng = np.random.default_rng(11)
+    jit = {sd: rng.uniform(-0.17, 0.17) for sd in range(64)}
+    y = {k: {sd: v / lam6 - 1.0 for sd, v in c["conds"][k].items()} for k, *_ in SECTOR_FIG_CONDS}
+    xs = {k: i for i, (k, *_) in enumerate(SECTOR_FIG_CONDS)}
+    for sd in sorted(y["m"]):
+        ax.plot([xs["p"] + jit[sd], xs["m"] + jit[sd]], [y["p"][sd], y["m"][sd]], color="#d4d3ce", lw=0.5, zorder=1)
+    for k, fam, samp in SECTOR_FIG_CONDS:
+        col = SECTOR_FIG_COLORS[fam]
+        sds = sorted(y[k])
+        ax.scatter([xs[k] + jit[sd] for sd in sds], [y[k][sd] for sd in sds], s=13, marker="o",
+                   color=col if samp == "independent" else "white", edgecolor=col, linewidth=0.8, zorder=3)
+    vals = [v for d in y.values() for v in d.values()]
+    lo, hi = min(min(vals), 0.0), max(vals)
+    pad = 0.08 * (hi - lo)
+    ylim = (lo - pad, hi + pad)
+    for k in (6, 7, 8):
+        r = c["lam"][k] / lam6 - 1.0
+        if ylim[0] <= r <= ylim[1]:
+            ax.axhline(r, color=INK if k == 6 else INK_MUTED, lw=0.8, ls="-" if k == 6 else "--", zorder=2)
+            ax.text(4.93, r, f"λ$_{k}$", fontsize=M_NOTE, color=INK if k == 6 else INK_MUTED, ha="right", va="bottom")
+    m = np.array(list(c["margin"].values()))
+    fmt = "{:.1f}" if m.min() >= 0.1 else "{:.2f}"
+    ax.text(*note_xy, f"Λ$_+$/Λ$_−$ − 1 =\n{fmt.format(100 * m.min())}–{fmt.format(100 * m.max())}%",
+            transform=ax.transAxes, fontsize=M_NOTE, color=INK, ha="left", va="center", linespacing=1.25)
+    ax.set_ylim(*ylim)
+    ax.set_xlim(-0.5, 4.95)
+    ax.set_xticks(range(len(SECTOR_FIG_CONDS)))
+    ax.set_xticklabels([f"{fam.split()[0]}\n{'indep.' if samp == 'independent' else 'paired'}"
+                        for _, fam, samp in SECTOR_FIG_CONDS], fontsize=6.6)
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{100 * v:.0f}%" if abs(v) > 1e-12 else "0"))
+    ax.set_ylabel("Audit Λ / λ$_6$ − 1", fontsize=M_LABEL)
+    _panel(ax, letter)
+    _m_axes(ax, grid="y")
+
+
+def m_fig_sectors(data_dir: str = DATA_DIR, outdir: str = FIG_DIR) -> str:
+    """계열 그림 — (a) L-브래킷, (b) held-out L-브래킷의 단계 6 후보(E35), (c) held-out SF-2B 병합 순서(E38)."""
+    c = e35_stage6_candidates(data_dir)
+    o = e38_merge_order(data_dir)
+    fig, axes = plt.subplots(1, 3, figsize=(M_W, 2.85), gridspec_kw={"width_ratios": [1, 1, 1.02]})
+    _sector_strips(axes[0], c["lb05"], "a", (0.55, 0.50))
+    _sector_strips(axes[1], c["lb04"], "b", (0.03, 0.16))
+    ax = axes[2]
+    d6, d7, gap = o["d6"], o["d7"], o["gap"]
+    xs, ys = np.array(list(d7.values())), np.array(list(d6.values()))
+    x0, x1 = xs.min() - 0.35 * np.ptp(xs), xs.max() + 0.25 * np.ptp(xs)
+    lim5 = 0.05 * o["lam"][6]
+    y0, y1 = 0.0, 1.10 * max(ys.max(), lim5)
+    xx = np.array([x0, x1])
+    ax.fill_between(xx, xx + gap, y1, color="#f6d5d4", lw=0, zorder=0)
+    ax.plot(xx, xx + gap, color=INK, lw=1.0, zorder=2)
+    ax.axhline(lim5, color=INK_MUTED, lw=0.8, ls=":", zorder=1)
+    ax.text(x1 - 0.01 * (x1 - x0), lim5 + 0.004 * y1, "e$_λ$ = 5% (mode 6)", fontsize=6.2, color=INK_MUTED,
+            ha="right", va="bottom")
+    ax.text(x0 + 0.03 * (x1 - x0), lim5 - 0.012 * y1, "order reversed", fontsize=6.6, color=C_FLAG, ha="left",
+            va="top")
+    ax.text(x1 - 0.02 * (x1 - x0), x1 + gap + 0.008 * y1, "Eq. (14): Δ$_6$ − Δ$_7$ = λ$_7$ − λ$_6$", fontsize=6.2,
+            color=INK, ha="right", va="bottom")
+    for sd in o["seeds"]:
+        bad = sd in o["reversed"]
+        ax.scatter(d7[sd], d6[sd], s=18 if bad else 13, color=C_FLAG if bad else C_DIAG, edgecolor="white",
+                   linewidth=0.4, zorder=4 if bad else 3)
+        if bad:
+            ax.annotate(f"seed {sd}", (d7[sd], d6[sd]), xytext=(-6, 0), textcoords="offset points", fontsize=6.6,
+                        color=C_FLAG, ha="right", va="center")
+    ax.set_xlim(x0, x1)
+    ax.set_ylim(y0, y1)
+    ax.set_xlabel("Δ$_7$ = Λ − λ$_7$ (plus candidate)", fontsize=M_LABEL)
+    ax.set_ylabel("Δ$_6$ = Λ − λ$_6$ (minus candidate)", fontsize=M_LABEL)
+    _panel(ax, "c")
+    _m_axes(ax, grid="both")
+    fig.tight_layout(w_pad=0.8)
+    return _save(fig, outdir, "p5m_fig_sectors.png")
+
+
+MANUSCRIPT["p5m_fig_sectors"] = m_fig_sectors

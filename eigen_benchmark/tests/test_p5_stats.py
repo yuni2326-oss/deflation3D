@@ -1168,3 +1168,455 @@ def test_e32_hits_score_each_registered_prediction():
 
 def test_e32_needs_every_run(tmp_path):
     assert st.e32(str(tmp_path)) is None
+
+
+# ── E33 판정 입력 표 (사전규정 2026-11-23-p5-e33-prespecification.md) ──
+
+def _e33_recs(fail):
+    """시드 0–5, 단계 1–4. `fail`은 {(시드, 단계)} — 그 셀만 부정확."""
+    return [{"mode": k, "seed": s_, "outcome": "correct" if (s_, k) not in fail else "spurious",
+             "matched_mode": k if (s_, k) not in fail else k + 1, "mac": 0.99, "e_lam": 0.01,
+             "batch_offdiag": 0.01 * k + 0.001 * s_}
+            for k in range(1, 5) for s_ in range(6)]
+
+
+def test_e33_chain_counts_count_a_stage_only_on_seeds_whose_earlier_stages_are_accurate():
+    c = st.e33_chain_counts(_e33_recs({(0, 2), (1, 2), (2, 3), (0, 3)}), (1, 2, 3, 4))
+    assert c[1] == {"accurate": 6, "n": 6, "accurate_all": 6, "n_all": 6}
+    assert c[2] == {"accurate": 4, "n": 6, "accurate_all": 4, "n_all": 6}
+    assert c[3] == {"accurate": 3, "n": 4, "accurate_all": 4, "n_all": 6}     # 시드 0·1은 단계 2에서 무너졌다
+    assert c[4] == {"accurate": 3, "n": 3, "accurate_all": 6, "n_all": 6}
+
+
+def test_e33_tables_feed_the_registered_script(tmp_path):
+    import json
+    recs = _e33_recs({(0, 3), (1, 3), (2, 3), (3, 3), (4, 3), (5, 3)})       # 단계 3이 모두 무너지면 단계 4는 셀 수 없다
+    with open(tmp_path / "p5_neural_sto_records.jsonl", "w", encoding="utf-8") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in recs))
+    zeta = [{"label": "C9", "geometry": "box", "B": "100", "stage": str(k), "seed": str(s_), "zeta": str(z * (1 + s_)),
+             "zeta_sd": "0.1"} for k, z in ((3, 1e-3), (4, 1e-6)) for s_ in range(6)]
+    t = st.e33_calibration_tables(str(tmp_path), zeta, storage={"C9": "sto"})
+    assert [(r["stage"], r["accurate"], r["n"]) for r in t["all"]] == [(3, 0, 6), (4, 6, 6)]
+    assert [(r["stage"], r["accurate"], r["n"]) for r in t["chain"]] == [(3, 0, 6)]   # 단계 4는 n = 0이라 뺀다
+    assert t["chain"][0]["zeta0"] == pytest.approx(3.5e-3)
+    drift = [{"label": "C9", "B": "100", "stage": "4", "seed": str(s_), "drift": str(0.02 + 0.01 * s_)} for s_ in range(6)]
+    p = st.e33_prediction_table(zeta, drift)
+    assert [(r["structure"], r["stage"]) for r in p] == [("C9", 3), ("C9", 4)]
+    assert np.isnan(p[0]["drift_pre"]) and p[1]["drift_pre"] == pytest.approx(0.045)
+    out = st.e33_result_tables("thick", 1134, recs, recs)
+    assert len(out["results"]) == 24 and out["results"][0] == {"geometry": "thick", "B": 1134, "stage": 1, "seed": 0,
+                                                               "accurate": True}
+    assert [d["stage"] for d in out["drift"]] == [3, 4, 5, 6] and out["drift"][0]["drift_inrun"] == pytest.approx(0.0325)
+    assert out["drift"][2]["drift_inrun"] is None
+
+
+
+# ── E35 — 반사 계열 단계 6 재풀이(사전규정 2026-12-06-p5-e35-prespecification.md) ──────────────────
+
+def _e35_rec(seed, lam, matched=6, mac=0.99, e=0.01, spread=1e-5, outcome="spurious", parity=-1.0, best=6):
+    return {"mode": 6, "seed": seed, "Lam": lam, "matched_mode": matched, "mac": mac, "e_lam": e,
+            "ladder_tail_spread": spread, "outcome": outcome, "parity": parity, "best_ref_mode": best}
+
+
+def test_e35_counts_accurate_and_stable_outputs_and_selects_without_the_reference():
+    """m 다섯 시드: 시드 0–2 정확·안정, 시드 3 정확하지만 불안정, 시드 4 부정확(모드 7). p는 모두 plus 모드 8.
+    선택은 안정한 후보 중 낮은 Λ — 시드 3은 m이 불안정해 p를 고른다."""
+    m = [_e35_rec(s, 1.30) for s in range(3)] + [_e35_rec(3, 1.29, spread=5e-3),
+                                                   _e35_rec(4, 1.40, matched=5, mac=0.4, e=0.08, best=7)]
+    p = [_e35_rec(s, 1.60, matched=4, mac=0.1, e=0.25, parity=1.0, best=8) for s in range(5)]
+    out = st.e35_summary({"m": m, "p": p})
+    cm = out["conditions"]["m"]
+    assert (cm["n"], cm["accurate_stable"], cm["accurate"], cm["stable"]) == (5, 3, 4, 4)
+    assert cm["best_ref_mode_counts"] == {"6": 4, "7": 1}
+    assert out["conditions"]["p"]["best_ref_mode_counts"] == {"8": 5}
+    f = out["frontier"]
+    assert (f["n"], f["accurate_stable"], f["chose_m"], f["m_accurate_stable"], f["p_above_m_where_m_ok"]) == (
+        5, 3, 4, 3, 3)
+    assert out["m_rule"] == "pilot_go"
+    assert st.e35_summary({"m": m[3:]})["m_rule"] is None             # 5도 20도 아닌 시드 수에는 판정이 없다
+
+
+@pytest.mark.parametrize("k,label", [(15, "S1"), (14, "S2"), (5, "S2"), (4, "S3"), (0, "S3")])
+def test_e35_main_rule_thresholds(k, label):
+    m = [_e35_rec(s, 1.3) for s in range(k)] + [_e35_rec(s, 1.4, e=0.08) for s in range(k, 20)]
+    assert st.e35_summary({"m": m})["m_rule"] == label
+
+
+def test_e35_pilot_stops_below_three_of_five():
+    m = [_e35_rec(s, 1.3) for s in range(2)] + [_e35_rec(s, 1.4, e=0.08) for s in range(2, 5)]
+    assert st.e35_summary({"m": m})["m_rule"] == "pilot_stop"
+
+
+def test_e35_select_falls_back_to_the_lowest_eigenvalue_when_neither_is_stable():
+    a, b = _e35_rec(0, 1.5, spread=1e-2), _e35_rec(0, 1.4, spread=2e-2)
+    assert st.e35_select([a, b]) is b
+    c = _e35_rec(0, 1.4, spread=1e-4)
+    assert st.e35_select([c, _e35_rec(0, 1.4, spread=1e-4)]) is c       # 동률은 후보 순서
+
+
+def test_e35_verdict_reads_only_the_runs_that_exist(tmp_path):
+    import json
+    recs = [_e35_rec(s, 1.3) for s in range(5)]
+    with open(tmp_path / "p5_neural_e35_lb04_s6_m_n5_records.jsonl", "w", encoding="utf-8") as f:
+        for r in recs:
+            f.write(json.dumps(r) + "\n")
+    res = st.e35_verdict(str(tmp_path), n_seeds=5)
+    assert set(res["lb04"]["conditions"]) == {"m"} and res["lb04"]["m_rule"] == "pilot_go"
+    assert res["lb05"]["conditions"] == {} and "m_rule" not in res["lb05"]
+    assert (tmp_path / "p5_e35_summary_n5.json").exists() and (tmp_path / "manifest_p5_e35_summary_n5.json").exists()
+
+
+# ── E36 — 반사 계열의 경계를 단계 1부터 ────────────────────────────────────────────────────────────
+
+# lb04 꼴의 스펙트럼: minus 1, 3, 5, 6, 8 / plus 2, 4, 7, 9
+LB04_LAM = {1: 0.0042, 2: 0.0156, 3: 0.0435, 4: 0.2225, 5: 0.3101, 6: 1.6321, 7: 1.6801, 8: 1.9215, 9: 2.3156, 10: 3.76}
+LB04_SEC = {1: "minus", 2: "plus", 3: "minus", 4: "plus", 5: "minus", 6: "minus", 7: "plus", 8: "minus", 9: "plus"}
+
+
+def _e36_rec(seed, mode, lam=None, spread=1e-5, mac=0.999, n_ref=10, stage=None):
+    """FEM 모드 `mode`에 선 후보(Λ는 그 모드 값의 1.01배가 기본)."""
+    lam = LB04_LAM[mode] * 1.01 if lam is None else lam
+    mr = [0.0] * n_ref
+    mr[mode - 1] = mac
+    return {"seed": seed, "mode": stage or 1, "Lam": lam, "ladder_tail_spread": spread, "mac_ref": mr,
+            "best_ref_mode": mode, "matched_mode": 1, "mac": 0.0, "e_lam": 1.0, "outcome": "spurious",
+            "parity": -1.0 if LB04_SEC[mode] == "minus" else 1.0}
+
+
+def _chain(modes_by_seed, sector):
+    """계열 단계별 기록 목록 — modes_by_seed[seed] = 그 계열 단계 1, 2, …가 선 FEM 모드."""
+    n = len(next(iter(modes_by_seed.values())))
+    return [[_e36_rec(s_, ms[j], stage=j + 1) for s_, ms in modes_by_seed.items()] for j in range(n)]
+
+
+def test_e36_next_is_the_lazy_merge_of_two_sorted_sectors():
+    """lb04 꼴에서 규칙이 고르는 라운드: (m1, p1) → m2 → p2 → m3 → p3 → m4 → 끝(학습 7번 = m + 1)."""
+    seeds = range(3)
+    order = []
+    cands = {"minus": [], "plus": []}
+    seqs = {"minus": [1, 3, 5, 6, 8], "plus": [2, 4, 7, 9]}
+    for _ in range(10):
+        nxt = st.e36_next(cands)
+        if nxt["done"]:
+            break
+        for c in nxt["extend"]:
+            k = len(cands[c])
+            cands[c].append([_e36_rec(s_, seqs[c][k], stage=k + 1) for s_ in seeds])
+        order.append(tuple(nxt["extend"]))
+    assert order == [("minus", "plus"), ("minus",), ("plus",), ("minus",), ("plus",), ("minus",)]
+    assert nxt["done"] and nxt["total"] == 7
+    merged = st.e36_merge(cands)
+    assert [r["best_ref_mode"] for _, _, r in merged[0]] == [1, 2, 3, 4, 5, 6]
+    assert [c[0] for c, _, _ in merged[0]] == list("mpmpmm")
+
+
+def test_e36_next_extends_both_sectors_when_seeds_disagree_and_respects_the_depth_cap():
+    # 시드 0은 minus 머리가 낮고 시드 1은 plus 머리가 낮다
+    cands = {"minus": [[_e36_rec(0, 1), _e36_rec(1, 3)]], "plus": [[_e36_rec(0, 2), _e36_rec(1, 2)]]}
+    nxt = st.e36_next(cands)
+    assert nxt["extend"] == ["minus", "plus"] and nxt["per_seed"] == {0: "minus", 1: "plus"}
+    capped = st.e36_next(cands, max_depth=1)
+    assert capped["extend"] == [] and capped["done"] and capped["capped"] == ["minus", "plus"]
+    # NaN Λ는 맨 뒤로 간다
+    bad = {"minus": [[_e36_rec(0, 1, lam=float("nan"))]], "plus": [[_e36_rec(0, 2)]]}
+    assert st.e36_next(bad)["per_seed"] == {0: "plus"}
+    assert st.e36_next({"minus": [], "plus": []})["extend"] == ["minus", "plus"]
+    assert st.e36_next({"minus": [[_e36_rec(0, 1)]], "plus": []})["extend"] == ["plus"]
+    with pytest.raises(ValueError):
+        st.e36_next({"minus": [[_e36_rec(0, 1)]], "plus": [[_e36_rec(1, 2)]]})
+
+
+def test_e36_summary_scores_merged_positions_and_the_plain_controls():
+    """세 시드. 시드 0: 완전. 시드 1: minus 단계 4가 모드 8로 가(계열 안 건너뜀) 자리 6이 모드 7. 시드 2: 자리 3이 불안정.
+    일반 풀이: 단계 6이 모드 7(계열을 건너뜀)이고 단계 7이 모드 6이면 정렬로 고쳐진다(시드 0만)."""
+    minus = {0: [1, 3, 5, 6], 1: [1, 3, 5, 8], 2: [1, 3, 5, 6]}
+    plus = {0: [2, 4, 7], 1: [2, 4, 7], 2: [2, 4, 7]}
+    cands = {"minus": _chain(minus, "minus"), "plus": _chain(plus, "plus")}
+    cands["minus"][1][2]["ladder_tail_spread"] = 5e-3          # 시드 2, minus 단계 2(자리 3)
+    ps = []
+    for s_ in range(3):
+        stages = [1, 2, 3, 4, 5, 7, 6 if s_ == 0 else 9]
+        for k, mode in enumerate(stages, start=1):
+            r = _e36_rec(s_, mode, stage=k)
+            r.update(matched_mode=mode if mode <= 7 else 1, mac=0.999 if mode <= 7 else 0.0,
+                     e_lam=abs(r["Lam"] - LB04_LAM[k]) / LB04_LAM[k],
+                     outcome="correct" if mode == k else "spurious")
+            ps.append(r)
+    out = st.e36_summary(cands, LB04_LAM, ps=ps, stage_secs={"e36_x_m1": 10.0})
+    sf = out["sf"]
+    assert sf["depth"] == {"minus": 4, "plus": 3} and sf["trainings"] == 7 and sf["rule_done"]
+    assert sf["accurate_by_position"] == {"1": 3, "2": 3, "3": 3, "4": 3, "5": 3, "6": 2}
+    assert sf["accurate_stable_by_position"]["3"] == 2 and sf["complete_accurate_stable"] == 1
+    assert sf["complete_accurate"] == 2 and sf["cells"] == 18 and sf["cells_accurate_stable"] == 16
+    assert sf["merged_sector_strings"] == {"-+-+--": 2, "-+-+-+": 1}
+    assert sf["best_ref_mode_by_position"]["6"] == {"6": 2, "7": 1} and sf["parity_min_abs"] == 1.0
+    p_ = out["ps"]
+    assert p_["standard"]["accurate_by_position"]["6"] == 0 and p_["standard"]["complete_accurate_stable"] == 0
+    assert p_["sorted_plus_one"]["complete_accurate_stable"] == 1 and p_["stages"] == 7
+    assert p_["best_ref_mode_by_stage"]["6"] == {"7": 3}
+    assert out["paired_complete"]["sf_vs_ps"] == {"n": 3, "both": 0, "first_only": 1, "second_only": 0, "neither": 2}
+    assert out["paired_complete"]["sf_vs_ps_sorted"] == {"n": 3, "both": 1, "first_only": 0, "second_only": 0,
+                                                         "neither": 2}
+    assert out["gpu_seconds"] == {"e36_x_m1": 10.0}
+
+
+def test_e36_position_scoring_without_mac_ref_uses_the_best_match():
+    r = {"outcome": "spurious", "Lam": 1.64, "matched_mode": 6, "mac": 0.95}
+    assert st.e36_position_ok(r, 6, LB04_LAM) and not st.e36_position_ok(r, 5, LB04_LAM)
+    assert not st.e36_position_ok({**r, "outcome": "invalid_quadrature"}, 6, LB04_LAM)
+    assert not st.e36_position_ok({**r, "Lam": 1.75}, 6, LB04_LAM)          # e_λ 7%
+
+
+def test_e36_verdict_reads_the_chains_and_the_control(tmp_path, monkeypatch):
+    import json
+    from eigen_benchmark.drivers import run_p5_neural as run
+    d = str(tmp_path)
+
+    def dump(tag, recs):
+        with open(f"{d}/p5_neural_{tag}_records.jsonl", "w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r) + "\n")
+    seqs = {"minus": [1, 3, 5, 6], "plus": [2, 4, 7]}
+    for c, ms in seqs.items():
+        for k, mode in enumerate(ms, start=1):
+            dump(run.e36_tag("lb045", c, k), [_e36_rec(s_, mode, stage=k) for s_ in range(2)])
+    dump(run.e36_ps_tag("lb045"), [_e36_rec(s_, k, stage=k) for s_ in range(2) for k in range(1, 8)])
+    with open(f"{d}/p5_neural_{run.e36_tag('lb045', 'minus', 1)}.csv", "w", encoding="utf-8") as f:
+        f.write("mode,seconds\n1,12.5\n")
+    monkeypatch.setattr(run, "_reference", lambda d_, name="p5_reference": {m: {"lam_star": v}
+                                                                           for m, v in LB04_LAM.items()})
+    res = st.e36_verdict(d)
+    assert list(res) == ["lb045"]
+    assert res["lb045"]["sf"]["complete_accurate_stable"] == 2 and res["lb045"]["ps"]["standard"]["n"] == 2
+    assert res["lb045"]["gpu_seconds"] == {"e36_lb045_m1": 12.5}
+    assert json.load(open(f"{d}/p5_e36_summary.json", encoding="utf-8"))["lb045"]["sf"]["trainings"] == 7
+
+
+# ── E38 — 계열 경계의 독립점 B/2 → B0(사전규정 2026-12-11-p5-e38-prespecification.md) ─────────────
+
+def test_e38_early_cells_count_inaccurate_positions_one_to_five():
+    """자리 1–5의 칸 가운데 정확하지 않은 것. 모양은 맞고(MAC ≥ 0.9) e_λ만 넘은 칸과, 모양이 틀리거나 구적이 무효인 칸을 나눈다."""
+    seq = {0: [_e36_rec(0, m) for m in (1, 2, 3, 4)] + [{**_e36_rec(0, 5), "outcome": "invalid_quadrature"},
+                                                         _e36_rec(0, 6)],
+           1: [_e36_rec(1, 1, lam=LB04_LAM[1] * 1.08)] + [_e36_rec(1, m) for m in (2, 3, 4, 5)] + [_e36_rec(1, 7)],
+           2: [_e36_rec(2, m) for m in (1, 2, 4, 3, 5, 6)]}
+    # 시드 1 자리 1은 e_λ 8%(자리 6의 모드 7은 앞 다섯 자리 밖), 시드 2 자리 3·4는 모드가 맞바뀌었다, 시드 0 자리 5는 구적 무효
+    assert st.e38_early_cells(seq, LB04_LAM) == {"cells": 15, "inaccurate": 4, "elam": 1, "other": 3}
+    assert st.E38_EARLY == 5
+
+
+def test_e38_summary_pairs_seeds_with_e36_and_checks_targets():
+    """세 시드, lb04 꼴. E36(쌍 B): 시드 1 자리 3·시드 2 자리 1이 e_λ 초과(모양은 맞음), 완전은 시드 0뿐.
+    E38(쌍 2B): 시드 1이 고쳐지고 시드 2는 그대로, 시드 0의 자리 6이 사다리 불안정."""
+    minus, plus = {s_: [1, 3, 5, 6] for s_ in range(3)}, {s_: [2, 4, 7] for s_ in range(3)}
+    old = {"minus": _chain(minus, "minus"), "plus": _chain(plus, "plus")}
+    new = {"minus": _chain(minus, "minus"), "plus": _chain(plus, "plus")}
+    old["minus"][1][1]["Lam"] = LB04_LAM[3] * 1.08          # 시드 1, minus 단계 2(자리 3)
+    for c in (old, new):
+        c["minus"][0][2]["Lam"] = LB04_LAM[1] * 1.07         # 시드 2, minus 단계 1(자리 1)
+    new["minus"][3][0]["ladder_tail_spread"] = 5e-3         # 시드 0, minus 단계 4(자리 6)
+    out = st.e38_summary(new, old, LB04_LAM, {"complete": 1, "position6": 3}, stage_secs={"e38_x_m1": 7.0})
+    assert out["sf2b"]["complete_accurate_stable"] == 1 and out["sf_e36"]["complete_accurate_stable"] == 1
+    assert out["sf2b"]["trainings"] == 7 and out["sf2b"]["rule_done"]
+    assert out["early"]["sf_e36"] == {"cells": 15, "inaccurate": 2, "elam": 2, "other": 0}
+    assert out["early"]["sf2b"] == {"cells": 15, "inaccurate": 1, "elam": 1, "other": 0}
+    assert out["incomplete_seeds"] == {"sf2b": [0, 2], "sf_e36": [1, 2]}
+    assert out["paired_complete"] == {"n": 3, "both": 0, "first_only": 1, "second_only": 1, "neither": 1,
+                                      "mcnemar_exact_p": 1.0}
+    t = out["targets"]
+    assert (t["complete"], t["position6"], t["complete_met"], t["position6_met"]) == (1, 3, True, False)
+    assert out["elam_median_by_position"]["sf_e36"]["3"] == pytest.approx(0.01)
+    assert out["elam_median_by_position"]["sf2b"]["1"] == pytest.approx(0.01)
+    assert out["prediction"] == {"position3_elam_median": pytest.approx(0.01), "position3_le_3pct": True}
+    assert out["gpu_seconds"] == {"e38_x_m1": 7.0}
+
+
+def _e38_shape(done=True, complete=True, pos6=True, early=0, base=10):
+    return {"sf2b": {"rule_done": done}, "targets": {"complete_met": complete, "position6_met": pos6},
+            "early": {"sf2b": {"inaccurate": early}, "sf_e36": {"inaccurate": base}}}
+
+
+def test_e38_decide_labels():
+    """1 = 세 형상 모두 완전 목표와 자리 6 하한, 2 = 아니면 자리 1–5 부정확 칸 합이 E36 합의 절반(내림) 이하, 3 = 그 밖.
+    끝나지 않은 형상은 빼고 세며(그러면 1은 없다), 2인데 자리 6 하한을 못 넘은 형상이 있으면 trade-off로 표시한다."""
+    assert st.E38_TARGETS == {"lb04": {"complete": 16, "position6": 19}, "lb05": {"complete": 14, "position6": 19},
+                              "lb055h12": {"complete": 7, "position6": 9}}
+    S = ("lb04", "lb05", "lb055h12")
+    base = {"lb04": 11, "lb05": 11, "lb055h12": 7}           # E36 자리 1–5 부정확 칸, 합 29 → 절반 14
+    full = lambda **kw: {s_: _e38_shape(base=base[s_], **kw) for s_ in S}  # noqa: E731
+    d = st.e38_decide(full())
+    assert d["label"] == 1 and d["finished"] == list(S) and d["missing"] == [] and not d["tradeoff"]
+    x = full(early=5)
+    x["lb05"]["targets"]["complete_met"] = False
+    x["lb05"]["early"]["sf2b"]["inaccurate"] = 4
+    d = st.e38_decide(x)
+    assert d["label"] == 2 and d["early_inaccurate"] == {"sf2b": 14, "sf_e36": 29, "half": 14} and not d["tradeoff"]
+    x["lb04"]["early"]["sf2b"]["inaccurate"] = 6
+    assert st.e38_decide(x)["label"] == 3                                     # 15 > 14
+    y = full(early=1)
+    y["lb055h12"]["targets"]["position6_met"] = False
+    d = st.e38_decide(y)
+    assert d["label"] == 2 and d["tradeoff"]
+    z = {s_: _e38_shape(base=base[s_], early=1) for s_ in ("lb04", "lb05")}
+    z["lb055h12"] = _e38_shape(done=False, base=7)
+    d = st.e38_decide(z)
+    assert d["label"] == 2 and d["missing"] == ["lb055h12"] and d["early_inaccurate"]["half"] == 11
+    assert st.e38_decide({})["label"] is None
+
+
+def test_e38_verdict_reads_both_chains_and_refuses_without_e36(tmp_path, monkeypatch):
+    import json
+    from eigen_benchmark.drivers import run_p5_neural as run
+    d = str(tmp_path)
+
+    def dump(tag, recs):
+        with open(f"{d}/p5_neural_{tag}_records.jsonl", "w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r) + "\n")
+    seqs = {"minus": [1, 3, 5, 6], "plus": [2, 4, 7]}
+    for c, ms in seqs.items():
+        for k, mode in enumerate(ms, start=1):
+            dump(run.e38_tag("lb055h12", c, k), [_e36_rec(s_, mode, stage=k) for s_ in range(2)])
+    monkeypatch.setattr(run, "_reference", lambda d_, name="p5_reference": {m: {"lam_star": v}
+                                                                           for m, v in LB04_LAM.items()})
+    with pytest.raises(FileNotFoundError):            # 같은 형상의 E36 사슬(대조)이 먼저다
+        st.e38_verdict(d)
+    for c, ms in seqs.items():
+        for k, mode in enumerate(ms, start=1):
+            f_ = lambda s_: 1.08 if (s_, c, k) == (1, "minus", 2) else 1.01  # noqa: E731
+            dump(run.e36_tag("lb055h12", c, k), [_e36_rec(s_, mode, lam=LB04_LAM[mode] * f_(s_), stage=k)
+                                                 for s_ in range(2)])
+    with open(f"{d}/p5_neural_{run.e38_tag('lb055h12', 'minus', 1)}.csv", "w", encoding="utf-8") as f:
+        f.write("mode,seconds\n1,30.0\n")
+    res = st.e38_verdict(d)
+    assert list(res["shapes"]) == ["lb055h12"] and res["decision"]["finished"] == ["lb055h12"]
+    sh = res["shapes"]["lb055h12"]
+    assert sh["sf2b"]["complete_accurate_stable"] == 2 and sh["sf_e36"]["complete_accurate_stable"] == 1
+    assert sh["early"]["sf_e36"]["inaccurate"] == 1 and sh["gpu_seconds"] == {"e38_lb055h12_m1": 30.0}
+    assert sh["targets"]["complete"] == 7 and not sh["targets"]["complete_met"]       # 두 시드라 7/10에 못 미친다
+    assert res["decision"]["label"] == 2 and res["decision"]["missing"] == ["lb04", "lb05"]
+    assert json.load(open(f"{d}/p5_e38_summary.json", encoding="utf-8"))["decision"]["label"] == 2
+    man = json.load(open(f"{d}/manifest_p5_e38_summary.json", encoding="utf-8"))
+    assert man["prespecification"] == "docs/paper4-p5/2026-12-11-p5-e38-prespecification.md"
+
+
+def test_e38_mcnemar_exact_p_is_the_two_sided_binomial_on_discordant_seeds():
+    assert st.e38_mcnemar_p(0, 0) == 1.0 and st.e38_mcnemar_p(1, 1) == 1.0
+    assert st.e38_mcnemar_p(6, 0) == pytest.approx(2 / 64)               # 2 × (1/2)^6
+    assert st.e38_mcnemar_p(0, 6) == pytest.approx(2 / 64)
+    assert st.e38_mcnemar_p(7, 1) == pytest.approx(2 * (1 + 8) / 256)     # 2 × [C(8,0) + C(8,1)] / 2^8
+
+
+# ── E39 — 계열 경계 앞 자리의 남은 e_λ(사전규정 2026-12-16-p5-e39-prespecification.md) ─────────────────────
+
+def _e39_recs(errs, mode=1, spread=1e-5):
+    """시드 s의 후보가 FEM 모드 `mode`에 서고 Λ = λ_mode(1 + errs[s])."""
+    return [_e36_rec(s_, mode, lam=LB04_LAM[mode] * (1 + e_), spread=spread, stage=1 if mode == 1 else 2)
+            for s_, e_ in enumerate(errs)]
+
+
+def test_e39_cells_score_the_stage_against_its_position():
+    """m1은 자리 1(FEM 모드 1), m2는 자리 3(FEM 모드 3)에 대해 E36과 같은 채점(MAC ≥ 0.9, e_λ ≤ 0.05, 사다리 꼬리 폭 ≤ 10⁻³)."""
+    c = st.e39_cells(_e39_recs([0.01, 0.06, 0.02]), 1, LB04_LAM)
+    assert [c[s_]["ok"] for s_ in range(3)] == [True, False, True] and c[1]["e"] == pytest.approx(0.06)
+    unstable = _e39_recs([0.01], spread=5e-3)
+    assert not st.e39_cells(unstable, 1, LB04_LAM)[0]["ok"]
+    m2 = st.e39_cells(_e39_recs([0.01, 0.09], mode=3), 3, LB04_LAM)
+    assert m2[0]["ok"] and not m2[1]["ok"] and m2[1]["e"] == pytest.approx(0.09)
+    wrong_mode = st.e39_cells([_e36_rec(0, 5, stage=2)], 3, LB04_LAM)   # 모드 5에 선 m2는 자리 3에 틀린다
+    assert not wrong_mode[0]["ok"]
+    assert st.E39_POS == {"ext": 1, "reinit": 1, "prop": 3}
+
+
+def test_e39_compare_counts_targets_new_failures_and_fixes():
+    """표적 시드(여기서는 2·3)가 새 조건에서 맞은 수, 비표적의 새 실패(대조에서 맞고 새 조건에서 틀림)와 고친 칸."""
+    base = st.e39_cells(_e39_recs([0.01, 0.06, 0.07, 0.08, 0.02]), 1, LB04_LAM)
+    new = st.e39_cells(_e39_recs([0.07, 0.02, 0.03, 0.09, 0.02]), 1, LB04_LAM)
+    out = st.e39_compare(base, new, targets=(2, 3))
+    assert out["target_ok"] == 1 and out["target_ok_base"] == 0 and out["n_targets"] == 2
+    assert out["new_failures"] == [0] and out["fixed_nontargets"] == [1] and out["failures"] == [0, 3]
+    assert out["target_e"]["2"] == [pytest.approx(0.07), pytest.approx(0.03)]
+    with pytest.raises(ValueError):                  # 시드 짝이 깨지면 거부한다
+        st.e39_compare(base, st.e39_cells(_e39_recs([0.01]), 1, LB04_LAM), targets=(2, 3))
+
+
+def test_e39_path_gate_compares_the_ext_history_at_20000_with_the_e38_final_history():
+    import numpy as np
+    base = np.array([[5.0, 6.0], [1.0, 2.0]])                     # 행 = 이력 시점(마지막이 20,000회)
+    ext = np.vstack([np.array([[5.0, 6.0]]), np.array([[1.0, 2.0]]), np.array([[0.9, 1.9]])])
+    g = st.e39_path_gate(ext, base, at_row=1)
+    assert g["pass"] and g["bitwise"] and g["max_rel"] == 0.0
+    ext[1, 1] = 2.0 * (1 + 1e-8)
+    g = st.e39_path_gate(ext, base, at_row=1)
+    assert not g["pass"] and not g["bitwise"] and g["max_rel"] == pytest.approx(1e-8)
+    assert st.E39_PATH_TOL == 1e-9
+
+
+def test_e39_marker_ranks_failures_by_the_initial_audit_quotient():
+    """Λ0(학습 전 감사 몫)이 큰 순위에서 틀린 칸의 자리, 순위 1–3 안에 모두 드는지, Spearman(log Λ0, e)."""
+    cells = st.e39_cells(_e39_recs([0.01, 0.08, 0.02, 0.03, 0.06]), 1, LB04_LAM)
+    L0 = {0: 1.0, 1: 50.0, 2: 2.0, 3: 3.0, 4: 10.0}
+    m = st.e39_marker(L0, cells)
+    assert m["failures"] == [1, 4] and m["failure_ranks"] == [1, 2] and m["all_in_top"] and m["top"] == [1, 4, 3]
+    assert m["spearman"] == pytest.approx(1.0)                          # Λ0 순위와 e 순위가 같다
+    m = st.e39_marker({**L0, 0: 100.0}, cells)                         # 틀린 칸 1·4가 순위 2·3, 여전히 안
+    assert m["failure_ranks"] == [2, 3] and m["all_in_top"]
+    assert not st.e39_marker({0: 9.0, 1: 0.5, 2: 8.0, 3: 7.0, 4: 6.0}, cells)["all_in_top"]
+    none = st.e39_marker(L0, st.e39_cells(_e39_recs([0.01] * 5), 1, LB04_LAM))
+    assert none["failures"] == [] and none["all_in_top"] is None
+
+
+def test_e39_decide_labels_each_arm():
+    """ext: 표적 4칸 중 맞은 수 ≥ 3 → 1, 2 → 2, ≤ 1 → 3(비표적 새 실패 합 ≥ 2면 trade-off). reinit: 틀린 칸이 있고 모두 그
+    형상 Λ0 순위 1–3 → 1, 틀린 칸 없음 → 2, 그 밖 → 3. prop: 돌리지 않았으면 None, 표적 4칸 중 맞은 수 ≥ 2 → 1, ≤ 1 → 2."""
+    def shape(ext_ok=0, new=(), fails=(), in_top=True, prop_ok=None):
+        x = {"ext": {"target_ok": ext_ok, "n_targets": 2, "new_failures": list(new)},
+             "reinit": {"marker": {"failures": list(fails), "all_in_top": (in_top if fails else None)}}}
+        if prop_ok is not None:
+            x["prop"] = {"target_ok": prop_ok, "n_targets": 2}
+        return x
+    d = st.e39_decide({"lb04": shape(2, fails=[1]), "lb05": shape(1, fails=[1, 2])})
+    assert d["ext"]["label"] == 1 and d["ext"]["target_ok"] == 3 and d["ext"]["n_targets"] == 4 and not d["ext"]["tradeoff"]
+    assert d["reinit"]["label"] == 1 and d["prop"]["label"] is None
+    d = st.e39_decide({"lb04": shape(1, new=[3], prop_ok=1), "lb05": shape(1, new=[4], prop_ok=1)})
+    assert d["ext"]["label"] == 2 and d["ext"]["tradeoff"] and d["reinit"]["label"] == 2 and d["prop"]["label"] == 1
+    d = st.e39_decide({"lb04": shape(0, fails=[1], in_top=False, prop_ok=0), "lb05": shape(1, prop_ok=1)})
+    assert d["ext"]["label"] == 3 and d["reinit"]["label"] == 3 and d["prop"]["label"] == 2
+    assert st.e39_prop_go(2) and not st.e39_prop_go(1) and st.E39_PROP_GATE == 2
+    assert st.e39_decide({})["ext"]["label"] is None
+
+
+def test_e39_verdict_reads_records_and_histories(tmp_path, monkeypatch):
+    import json
+    import numpy as np
+    from eigen_benchmark.drivers import run_p5_neural as run
+    d = str(tmp_path)
+
+    def dump(tag, recs, hist=None):
+        with open(f"{d}/p5_neural_{tag}_records.jsonl", "w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r) + "\n")
+        if hist is not None:
+            np.savez(f"{d}/p5_hist_{tag}.npz", snapshot_every=np.int64(25), exact_mc_m1=np.asarray(hist))
+    monkeypatch.setattr(run, "E39_TARGET_SEEDS", (1, 2))
+    monkeypatch.setattr(run, "_reference", lambda d_, name="p5_reference": {m: {"lam_star": v}
+                                                                           for m, v in LB04_LAM.items()})
+    e_base = [0.01, 0.06, 0.07, 0.02]
+    H_base = np.vstack([np.full(4, 9.0), [LB04_LAM[1] * (1 + e_) for e_ in e_base]])
+    dump(run.e38_tag("lb04", "minus", 1), _e39_recs(e_base), H_base)
+    with pytest.raises(FileNotFoundError):              # ext가 아직 없다
+        st.e39_verdict(d, structures=("lb04",))
+    e_ext = [0.01, 0.03, 0.06, 0.02]
+    H_ext = np.vstack([H_base, [LB04_LAM[1] * (1 + e_) for e_ in e_ext]])
+    dump(run.e39_tag("lb04", "ext"), _e39_recs(e_ext), H_ext)
+    e_rei = [0.02, 0.01, 0.02, 0.07]
+    dump(run.e39_tag("lb04", "reinit"), _e39_recs(e_rei), np.vstack([[1.0, 2.0, 3.0, 40.0], [0.0] * 4]))
+    res = st.e39_verdict(d, structures=("lb04",))
+    sh = res["shapes"]["lb04"]
+    assert sh["ext"]["target_ok"] == 1 and sh["ext"]["path_gate"]["bitwise"] and "prop" not in sh
+    assert sh["reinit"]["target_ok"] == 2 and sh["reinit"]["marker"]["failures"] == [3]
+    assert sh["reinit"]["marker"]["failure_ranks"] == [1]
+    assert res["prop_go"] == {"target_ok": 1, "go": False}
+    assert json.load(open(f"{d}/p5_e39_summary.json", encoding="utf-8"))["decision"]["ext"]["target_ok"] == 1
+    man = json.load(open(f"{d}/manifest_p5_e39_summary.json", encoding="utf-8"))
+    assert man["prespecification"] == "docs/paper4-p5/2026-12-16-p5-e39-prespecification.md"

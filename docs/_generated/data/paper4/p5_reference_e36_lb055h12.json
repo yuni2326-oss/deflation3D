@@ -1,0 +1,615 @@
+{
+  "tag": "e36_lb055h12",
+  "geometry": {
+    "L": 1.0,
+    "b": 0.2,
+    "h": 0.12,
+    "E": 1.0,
+    "rho": 1.0,
+    "nu": 0.29,
+    "kind": "L",
+    "a": 0.55
+  },
+  "faces": "x0",
+  "ladder": [
+    [
+      20,
+      4,
+      2
+    ],
+    [
+      40,
+      8,
+      4
+    ],
+    [
+      80,
+      16,
+      8
+    ]
+  ],
+  "cert_grid": [
+    36,
+    12,
+    12
+  ],
+  "fraction_grid": [
+    24,
+    12,
+    10
+  ],
+  "start_vector": "ones",
+  "gap_rule": 0.01,
+  "clusters": [
+    [
+      1
+    ],
+    [
+      2
+    ],
+    [
+      3
+    ],
+    [
+      4
+    ],
+    [
+      5
+    ],
+    [
+      6
+    ],
+    [
+      7
+    ],
+    [
+      8
+    ],
+    [
+      9
+    ],
+    [
+      10
+    ]
+  ],
+  "level_clusters": [
+    [
+      [
+        1
+      ],
+      [
+        2
+      ],
+      [
+        3
+      ],
+      [
+        4
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        7
+      ],
+      [
+        8
+      ],
+      [
+        9
+      ],
+      [
+        10
+      ]
+    ],
+    [
+      [
+        1
+      ],
+      [
+        2
+      ],
+      [
+        3
+      ],
+      [
+        4
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        7
+      ],
+      [
+        8
+      ],
+      [
+        9
+      ],
+      [
+        10
+      ]
+    ],
+    [
+      [
+        1
+      ],
+      [
+        2
+      ],
+      [
+        3
+      ],
+      [
+        4
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        7
+      ],
+      [
+        8
+      ],
+      [
+        9
+      ],
+      [
+        10
+      ]
+    ]
+  ],
+  "clusters_consistent_across_levels": true,
+  "clusters_complete": true,
+  "gaps": [
+    1.6043402316430944,
+    1.8124782421891743,
+    2.5897909463812976,
+    2.3244956219163333,
+    2.598109689776894,
+    0.07383797929861173,
+    0.06297417441075603,
+    0.15493117551783908,
+    1.0408270847401273
+  ],
+  "worst_extrapolation_residual": 0.0025821019575424675,
+  "worst_shape_cert": 0.9997862949901664,
+  "shape_certified": true,
+  "dof_per_level": [
+    8370,
+    56916,
+    417384
+  ],
+  "solver_per_level": [
+    "sparse",
+    "sparse",
+    "sparse"
+  ],
+  "modes": [
+    {
+      "mode": 1,
+      "lam_star": 0.0044252300773324,
+      "order": 2.032920102040818,
+      "increment": 0.00021238052791848976,
+      "monotone": true,
+      "used_in_grid": true,
+      "lam_levels": [
+        0.0044409695584368995,
+        0.004429076176528052,
+        0.004426169910032384
+      ],
+      "fx": 0.002519753332875427,
+      "fy": 0.0009589521233345238,
+      "fz": 0.99652129454379,
+      "cluster": [
+        1
+      ],
+      "dominant": "z",
+      "width_symmetry": 0.9994946114507244,
+      "character": "bending",
+      "shape_cert": 0.9999992506006966
+    },
+    {
+      "mode": 2,
+      "lam_star": 0.01152480472467385,
+      "order": 1.3778670621570626,
+      "increment": 0.000336374191576746,
+      "monotone": true,
+      "used_in_grid": true,
+      "lam_levels": [
+        0.011550987451462642,
+        0.011534879504369464,
+        0.011528681371546192
+      ],
+      "fx": 0.2559233942688742,
+      "fy": 0.7440755490384979,
+      "fz": 1.056692627787335e-06,
+      "cluster": [
+        2
+      ],
+      "dominant": "y",
+      "width_symmetry": null,
+      "character": "lateral",
+      "shape_cert": 0.9999999323226383
+    },
+    {
+      "mode": 3,
+      "lam_star": 0.0324132625336242,
+      "order": 2.5209807788439966,
+      "increment": 0.00017947251979600343,
+      "monotone": true,
+      "used_in_grid": true,
+      "lam_levels": [
+        0.03260490968707631,
+        0.03244665215851682,
+        0.03241907982352592
+      ],
+      "fx": 0.004877160552493012,
+      "fy": 0.02274127637029817,
+      "fz": 0.9723815630772088,
+      "cluster": [
+        3
+      ],
+      "dominant": "z",
+      "width_symmetry": 0.9956483900929141,
+      "character": "bending",
+      "shape_cert": 0.9999994393245162
+    },
+    {
+      "mode": 4,
+      "lam_star": 0.11635683638588427,
+      "order": 1.1576069084778144,
+      "increment": 0.0025821019575424675,
+      "monotone": true,
+      "used_in_grid": true,
+      "lam_levels": [
+        0.11785208737013583,
+        0.11702709081776112,
+        0.11665728160088971
+      ],
+      "fx": 0.6860965367159435,
+      "fy": 0.31389297641589775,
+      "fz": 1.0486868158889329e-05,
+      "cluster": [
+        4
+      ],
+      "dominant": "x",
+      "width_symmetry": null,
+      "character": "axial",
+      "shape_cert": 0.9999983767914148
+    },
+    {
+      "mode": 5,
+      "lam_star": 0.3868277931449074,
+      "order": 1.9021253841739345,
+      "increment": 0.00028187209775366016,
+      "monotone": true,
+      "used_in_grid": true,
+      "lam_levels": [
+        0.3883510156583263,
+        0.38723532968482055,
+        0.38693682910643057
+      ],
+      "fx": 0.08104151770620581,
+      "fy": 0.002192400917038343,
+      "fz": 0.9167660813767559,
+      "cluster": [
+        5
+      ],
+      "dominant": "z",
+      "width_symmetry": 0.9988542647047616,
+      "character": "bending",
+      "shape_cert": 0.9999985343124446
+    },
+    {
+      "mode": 6,
+      "lam_star": 1.3918488307897032,
+      "order": 2.034649434243805,
+      "increment": 0.0003029600857066821,
+      "monotone": true,
+      "used_in_grid": true,
+      "lam_levels": [
+        1.398927612248132,
+        1.3935765294412839,
+        1.39227050543077
+      ],
+      "fx": 0.06981764774228107,
+      "fy": 0.08712696229338547,
+      "fz": 0.8430553899643335,
+      "cluster": [
+        6
+      ],
+      "dominant": "z",
+      "width_symmetry": -0.8393662977042263,
+      "character": "torsion",
+      "shape_cert": 0.9997862949901664
+    },
+    {
+      "mode": 7,
+      "lam_star": 1.4946201359443503,
+      "order": 1.291712251053474,
+      "increment": 0.0011570754245919708,
+      "monotone": true,
+      "used_in_grid": false,
+      "lam_levels": [
+        1.504985409425429,
+        1.4988539972956867,
+        1.4963495241727518
+      ],
+      "fx": 0.14847063572147948,
+      "fy": 0.8514181193152163,
+      "fz": 0.0001112449633042366,
+      "cluster": [
+        7
+      ],
+      "dominant": "y",
+      "width_symmetry": null,
+      "character": "lateral",
+      "shape_cert": 0.9999664368660096
+    },
+    {
+      "mode": 8,
+      "lam_star": 1.5887426050631377,
+      "order": 2.425486352480086,
+      "increment": 0.0002089154417863359,
+      "monotone": true,
+      "used_in_grid": false,
+      "lam_levels": [
+        1.598321433086428,
+        1.590525674393118,
+        1.5890745179263592
+      ],
+      "fx": 0.11297765474626482,
+      "fy": 0.04037532166570006,
+      "fz": 0.8466470235880351,
+      "cluster": [
+        8
+      ],
+      "dominant": "z",
+      "width_symmetry": 0.4955508919495567,
+      "character": "mixed",
+      "shape_cert": 0.9997630372401733
+    },
+    {
+      "mode": 9,
+      "lam_star": 1.8348883644608436,
+      "order": 1.4159140122781326,
+      "increment": 0.0001776830383953908,
+      "monotone": true,
+      "used_in_grid": false,
+      "lam_levels": [
+        1.8372096084744731,
+        1.8357583022724617,
+        1.8352143930005573
+      ],
+      "fx": 0.9412903666333999,
+      "fy": 0.05853465775770537,
+      "fz": 0.00017497560889473136,
+      "cluster": [
+        9
+      ],
+      "dominant": "x",
+      "width_symmetry": null,
+      "character": "axial",
+      "shape_cert": 0.9999865116551131
+    },
+    {
+      "mode": 10,
+      "lam_star": 3.744689871666204,
+      "order": 2.4973894236011067,
+      "increment": 0.00026921356135740785,
+      "monotone": true,
+      "used_in_grid": false,
+      "lam_levels": [
+        3.7768332147670414,
+        3.750382356951352,
+        3.745697992962734
+      ],
+      "fx": 0.01144876419999093,
+      "fy": 0.18962062369025715,
+      "fz": 0.798930612109752,
+      "cluster": [
+        10
+      ],
+      "dominant": "z",
+      "width_symmetry": -0.7160462696391227,
+      "character": "torsion",
+      "shape_cert": 0.9999800826192174
+    }
+  ],
+  "cluster_rows": [
+    {
+      "cluster": [
+        1
+      ],
+      "size": 1,
+      "fx": 0.002519753332875427,
+      "fy": 0.0009589521233345238,
+      "fz": 0.99652129454379,
+      "dominant": "z",
+      "width_symmetry": 0.9994946114507244,
+      "character": "bending",
+      "shape_cert": 0.9999992506006966,
+      "per_pair": [
+        0.9999992506006966,
+        0.999999991276284
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        2
+      ],
+      "size": 1,
+      "fx": 0.2559233942688742,
+      "fy": 0.7440755490384979,
+      "fz": 1.056692627787335e-06,
+      "dominant": "y",
+      "width_symmetry": null,
+      "character": "lateral",
+      "shape_cert": 0.9999999323226383,
+      "per_pair": [
+        0.9999999323226383,
+        0.9999999809692811
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        3
+      ],
+      "size": 1,
+      "fx": 0.004877160552493012,
+      "fy": 0.02274127637029817,
+      "fz": 0.9723815630772088,
+      "dominant": "z",
+      "width_symmetry": 0.9956483900929141,
+      "character": "bending",
+      "shape_cert": 0.9999994393245162,
+      "per_pair": [
+        0.9999994393245162,
+        0.9999999808130183
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        4
+      ],
+      "size": 1,
+      "fx": 0.6860965367159435,
+      "fy": 0.31389297641589775,
+      "fz": 1.0486868158889329e-05,
+      "dominant": "x",
+      "width_symmetry": null,
+      "character": "axial",
+      "shape_cert": 0.9999983767914148,
+      "per_pair": [
+        0.9999983767914148,
+        0.9999996234332461
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        5
+      ],
+      "size": 1,
+      "fx": 0.08104151770620581,
+      "fy": 0.002192400917038343,
+      "fz": 0.9167660813767559,
+      "dominant": "z",
+      "width_symmetry": 0.9988542647047616,
+      "character": "bending",
+      "shape_cert": 0.9999985343124446,
+      "per_pair": [
+        0.9999985343124446,
+        0.9999998378681484
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        6
+      ],
+      "size": 1,
+      "fx": 0.06981764774228107,
+      "fy": 0.08712696229338547,
+      "fz": 0.8430553899643335,
+      "dominant": "z",
+      "width_symmetry": -0.8393662977042263,
+      "character": "torsion",
+      "shape_cert": 0.9997862949901664,
+      "per_pair": [
+        0.9997862949901664,
+        0.9999849088371939
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        7
+      ],
+      "size": 1,
+      "fx": 0.14847063572147948,
+      "fy": 0.8514181193152163,
+      "fz": 0.0001112449633042366,
+      "dominant": "y",
+      "width_symmetry": null,
+      "character": "lateral",
+      "shape_cert": 0.9999664368660096,
+      "per_pair": [
+        0.9999664368660096,
+        0.9999931696268245
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        8
+      ],
+      "size": 1,
+      "fx": 0.11297765474626482,
+      "fy": 0.04037532166570006,
+      "fz": 0.8466470235880351,
+      "dominant": "z",
+      "width_symmetry": 0.4955508919495567,
+      "character": "mixed",
+      "shape_cert": 0.9997630372401733,
+      "per_pair": [
+        0.9997630372401733,
+        0.9999832279960111
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        9
+      ],
+      "size": 1,
+      "fx": 0.9412903666333999,
+      "fy": 0.05853465775770537,
+      "fz": 0.00017497560889473136,
+      "dominant": "x",
+      "width_symmetry": null,
+      "character": "axial",
+      "shape_cert": 0.9999865116551131,
+      "per_pair": [
+        0.9999865116551131,
+        0.9999973577378393
+      ],
+      "relative_spread": 0.0
+    },
+    {
+      "cluster": [
+        10
+      ],
+      "size": 1,
+      "fx": 0.01144876419999093,
+      "fy": 0.18962062369025715,
+      "fz": 0.798930612109752,
+      "dominant": "z",
+      "width_symmetry": -0.7160462696391227,
+      "character": "torsion",
+      "shape_cert": 0.9999800826192174,
+      "per_pair": [
+        0.9999800826192174,
+        0.9999974776222377
+      ],
+      "relative_spread": 0.0
+    }
+  ],
+  "fraction_note": "per-mode fractions of cluster members depend on the arbitrary rotation inside the degenerate eigenspace; read dominant and character from the cluster rows",
+  "certification_note": "minimum cos^2 of the principal angles between adjacent ladder levels, unweighted point samples at cert_grid; equals the per-mode self-MAC for a singleton"
+}

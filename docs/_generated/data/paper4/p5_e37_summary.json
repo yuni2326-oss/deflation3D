@@ -1,0 +1,242 @@
+{
+  "lb04": {
+    "m": 6,
+    "joint": {
+      "n": 10,
+      "accurate_by_position": {
+        "1": 0,
+        "2": 0,
+        "3": 4,
+        "4": 7,
+        "5": 10,
+        "6": 0
+      },
+      "accurate_stable_by_position": {
+        "1": 0,
+        "2": 0,
+        "3": 4,
+        "4": 7,
+        "5": 10,
+        "6": 0
+      },
+      "cells": 60,
+      "cells_accurate_stable": 21,
+      "complete_accurate": 0,
+      "complete_accurate_stable": 0,
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "7": 10
+        }
+      },
+      "parity_min_abs": 0.998516699015132
+    },
+    "complete": {
+      "0": false,
+      "1": false,
+      "2": false,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false,
+      "7": false,
+      "8": false,
+      "9": false
+    },
+    "gpu_seconds": 20195.74779181002
+  },
+  "lb045": {
+    "m": 6,
+    "joint": {
+      "n": 10,
+      "accurate_by_position": {
+        "1": 0,
+        "2": 0,
+        "3": 6,
+        "4": 6,
+        "5": 10,
+        "6": 0
+      },
+      "accurate_stable_by_position": {
+        "1": 0,
+        "2": 0,
+        "3": 6,
+        "4": 6,
+        "5": 10,
+        "6": 0
+      },
+      "cells": 60,
+      "cells_accurate_stable": 22,
+      "complete_accurate": 0,
+      "complete_accurate_stable": 0,
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "8": 10
+        }
+      },
+      "parity_min_abs": 0.9946818583060318
+    },
+    "complete": {
+      "0": false,
+      "1": false,
+      "2": false,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false,
+      "7": false,
+      "8": false,
+      "9": false
+    },
+    "gpu_seconds": 20172.15504491201
+  },
+  "lb055h12": {
+    "m": 6,
+    "joint": {
+      "n": 10,
+      "accurate_by_position": {
+        "1": 1,
+        "2": 1,
+        "3": 4,
+        "4": 10,
+        "5": 10,
+        "6": 0
+      },
+      "accurate_stable_by_position": {
+        "1": 1,
+        "2": 1,
+        "3": 4,
+        "4": 10,
+        "5": 10,
+        "6": 0
+      },
+      "cells": 60,
+      "cells_accurate_stable": 26,
+      "complete_accurate": 0,
+      "complete_accurate_stable": 0,
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "7": 10
+        }
+      },
+      "parity_min_abs": 0.9948168377155485
+    },
+    "complete": {
+      "0": false,
+      "1": false,
+      "2": false,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false,
+      "7": false,
+      "8": false,
+      "9": false
+    },
+    "gpu_seconds": 22201.309894779988
+  },
+  "lb060h12": {
+    "m": 6,
+    "joint": {
+      "n": 10,
+      "accurate_by_position": {
+        "1": 0,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "5": 10,
+        "6": 10
+      },
+      "accurate_stable_by_position": {
+        "1": 0,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "5": 10,
+        "6": 10
+      },
+      "cells": 60,
+      "cells_accurate_stable": 27,
+      "complete_accurate": 0,
+      "complete_accurate_stable": 0,
+      "best_ref_mode_by_position": {
+        "1": {
+          "1": 10
+        },
+        "2": {
+          "2": 10
+        },
+        "3": {
+          "3": 10
+        },
+        "4": {
+          "4": 10
+        },
+        "5": {
+          "5": 10
+        },
+        "6": {
+          "6": 10
+        }
+      },
+      "parity_min_abs": 0.9961767851782711
+    },
+    "complete": {
+      "0": false,
+      "1": false,
+      "2": false,
+      "3": false,
+      "4": false,
+      "5": false,
+      "6": false,
+      "7": false,
+      "8": false,
+      "9": false
+    },
+    "gpu_seconds": 21654.539826575958
+  }
+}

@@ -1,27 +1,36 @@
-# Reference-free verification and repair of physics-informed neural eigensolvers for three-dimensional structures
+# Failure mechanisms and symmetry-guided mode recovery in neural Rayleigh-quotient eigensolvers for three-dimensional elasticity
 
-Code, committed data and figures for a study of **sequential physics-informed neural eigensolvers** on
+Code, committed data and figures for a study of **sequential neural Rayleigh-quotient eigensolvers** on
 three-dimensional linear elasticity. A network is trained to minimize the Rayleigh quotient of one mode at a
-time; each earlier mode is removed from the trial space by a *deflation rule*. The study traces the failures
-of the higher modes to three layers and checks each from the solver's own outputs:
+time; each earlier mode is removed from the trial space by a *deflation rule*. Such a solver can return a
+stable quotient for the wrong mode. The study separates the causes and checks each from the solver's own
+outputs:
 
-- the **instrument**, the quadrature on which the Rayleigh quotient is trained and measured: a refinement
+- **energy integration**, the quadrature on which the Rayleigh quotient is trained and measured: a refinement
   ladder of audit grids tells whether a stage eigenvalue is resolved;
-- the **algebra**, how the stored modes are subtracted: the diagonal formula equals the exact projection only
-  when the stored set is orthogonal in the quadrature in which the subtraction is applied;
-- the **optimization**, which mode a stage settles on: an *order check* flags stage j when a later stage with a
+- **deflation**, how the stored modes are subtracted: the diagonal formula equals the exact projection only
+  when the stored set is orthogonal in the quadrature in which the subtraction is applied, and a
+  *residual-mass index*, read from the networks of an exact-projection run, predicts the stages that fail
+  under the diagonal formula;
+- **optimization**, which mode a stage settles on: an *order check* flags stage j when a later stage with a
   stable ladder reaches an audit eigenvalue below (1 − t) times that of stage j, and a *staged allocation*
-  re-solves from the earliest flagged stage along further training paths, in a second and last round.
+  re-solves from the earliest flagged stage along further training paths, in a second and last round;
+- **symmetry**, which reflection sector a mode belongs to: on L-brackets the two sectors of the reflection
+  about the mid-thickness plane are solved separately, and their candidates are merged by audit eigenvalue
+  (the *sector frontier*). A *joint-subspace* solver, which trains six networks together without deflation,
+  is the baseline.
 
-No step of the procedure reads a reference solution; the finite-element references only score it. The
-procedure was developed on seven structures, its first pass was tested prospectively on an eighth, and the
-staged allocation was then run unchanged on two held-out geometries. A strong-form (residual) solver with
-the same network, clamp, audit grid and scoring is compared with the variational one.
+No check, selection or merge reads a reference solution; the finite-element references only score them. The
+verification steps were developed on seven structures, the first pass was tested prospectively on an eighth,
+the staged allocation was then run unchanged on two held-out geometries, and the sector frontier was run on
+five L-brackets, three of them new. A strong-form (residual) solver with the same network, clamp, audit grid
+and scoring is compared with the variational one.
 
-Everything a number in the study rests on is in this repository: the finite-element references, every
-neural run as one record per (arm or path, mode, seed) cell, the per-seed span diagnostics, the selections
-and plans of the staged allocation, the post hoc readings, and the modules that compute every interval and
-test from those records.
+The repository holds the finite-element references, every neural run as one record per (arm or path, mode,
+seed) cell, the per-seed span diagnostics, the selections and plans of the staged allocation, the verdicts of
+the registered tests, the thresholds and predictions of the residual-mass index, the post hoc readings, and
+the modules that compute every interval and test from those records. Trained networks are not included (see
+the end of *Committed artifacts*).
 
 ## Contents
 
@@ -35,7 +44,11 @@ eigen_benchmark/
   neural/p5_neural.py       the sequential variational solver (vector MLP, hard clamp, four
                             deflation rules, Gauss-family or Monte Carlo quadrature, storage rules,
                             input normalization, Fourier input features, earlier stages taken from
-                            the stored networks of other runs)
+                            the stored networks of other runs, networks restricted to one reflection
+                            sector, mirror-paired Monte Carlo points)
+  neural/p5_joint.py        the joint-subspace solver: six networks trained together on the trace of
+                            the Rayleigh-Ritz pencil of the current points, modes extracted by
+                            Rayleigh-Ritz on the audit grid
   neural/p5_pinn.py         the strong-form solver: interior residual, free-surface traction,
                             normalization and orthogonality penalties, a learned eigenvalue; the same
                             network, hard clamp, audit grid, ladder and scored outputs as above
@@ -45,51 +58,84 @@ eigen_benchmark/
   drivers/run_p5_neural.py  experiment drivers: tau calibration, main grid, follow-ups, re-solving
                             one stage from stored networks, the staged allocation (paths, per-seed
                             selection, order-check plan, second round), the held-out geometries,
-                            supervised fits for the representability probe
+                            supervised fits for the representability probe, one stage or a whole
+                            chain in one reflection sector, and its follow-ups
+  drivers/run_p5_joint.py   the joint-subspace runs and their scoring
   drivers/p5_stats.py       every interval and test reported, recomputed from committed records,
-                            including the selection rule and the order check
+                            including the selection rule, the order check, the merge of the sector
+                            frontier and the verdict functions of the registered tests
   drivers/p5_posthoc.py     post hoc readings from committed records only: distance of the audit
                             eigenvalue from the top of the ladder, the order check and re-ordering of
-                            the outputs, the order check at lower thresholds, and the deepest drop
-                            of a later stage below each stage
+                            the outputs, the order check at lower thresholds, the deepest drop
+                            of a later stage below each stage, and the agreement of repeated runs;
+                            also the summaries of the FEM references of four L-brackets and one
+                            block, which solve the FEM again
   drivers/p5_exploit.py     post hoc re-evaluation of stored networks: where the training grid misses
                             energy (by block and along the arms), its membrane, bending and
                             out-of-plane parts, stage shapes against FEM modes, Rayleigh-Ritz
                             extraction over the stored stages, the Green identity of the strong-form
                             operators, orthogonality defect, drift and span error of the stored
-                            modes, the quotient that training minimized, and the representability
-                            probe on a selected chain
+                            modes, the quotient that training minimized, the representability
+                            probe on a selected chain, and the residual-mass index
   drivers/manifest.py       provenance (environment, git SHA at launch and at write time)
   render/figures_p5.py      figures, drawn from committed artifacts only (no FEM solve)
   quadrature.py, metrics.py shared numerics: Gauss-Legendre rules, MAC and classification
   tests/                    regression tests
 docs/_generated/data/paper4/  committed artifacts (references, records, manifests, statistics)
 docs/_generated/fig/paper4/   figures rendered from those artifacts
+docs/paper4-p5/e33/           the registered test of the residual-mass index: calibration table,
+                              thresholds, predictions, judgment script and its output
 ```
 
 ## Requirements
 
-Python 3.12, NumPy 2.1, SciPy 1.17, mpmath 1.3, Matplotlib, pytest, and PyTorch 2.12 for the neural
-solvers. The committed artifacts were produced in an NVIDIA NGC PyTorch 26.04 container on GB10
+Python 3.12, NumPy 2.1, SciPy 1.17, mpmath 1.3, Matplotlib 3.11, pytest, and PyTorch 2.12 for the neural
+solvers (tests that need PyTorch are skipped without it); pandas only for the judgment script in
+`docs/paper4-p5/e33`. The committed artifacts were produced in an NVIDIA NGC PyTorch 26.04 container on GB10
 (Grace-Blackwell) nodes; each manifest records the exact environment it was produced in. A GPU is
 needed only to rerun the neural experiments; the tests, the statistics and the figures run on a CPU.
 
 ## Quick start
 
 ```bash
-PYTHONPATH=. python -m pytest eigen_benchmark/tests -q          # regression tests (CPU)
-PYTHONPATH=. python -m eigen_benchmark.drivers.p5_stats         # rewrite p5_stats.json from records
-PYTHONPATH=. python -c "from eigen_benchmark.drivers import p5_posthoc as p; p.main(); p.threshold_main(); p.order_drops_main()"
+# regression tests (CPU)
+PYTHONPATH=. python -m pytest eigen_benchmark/tests -q
+# p5_stats.json, from the records
+PYTHONPATH=. python -m eigen_benchmark.drivers.p5_stats
+# post hoc readings, from the records
+PYTHONPATH=. python -c "from eigen_benchmark.drivers import p5_posthoc as p; p.main(); p.threshold_main(); p.order_drops_main(); p.repeat_main()"
+# verdicts of the sector, joint-subspace and follow-up runs, from the records
+PYTHONPATH=. python -c "from eigen_benchmark.drivers import p5_stats as s, run_p5_joint as j; d = s.DATA_DIR; s.e35_verdict(d); s.e35_verdict(d, n_seeds=5); s.e36_verdict(d); j.e37_verdict(d); s.e38_verdict(d); s.e39_verdict(d)"
+# figures: the current set, then the earlier ones
+PYTHONPATH=. python -c "from eigen_benchmark.render import figures_p5 as f; [(f.MANUSCRIPT.get(n) or f.ALL[n])() for n in f.PLACED_WIDTH_IN]"
 PYTHONPATH=. python -c "from eigen_benchmark.render import figures_p5 as f; [f.ALL[k]() for k in sorted(f.ALL)]"
 ```
 
-`p5_stats` recomputes every interval from the committed records with a seed-cluster bootstrap
-(B = 20,000, generator seed 12345) and should reproduce the committed `p5_stats.json` exactly. The
-post hoc line reproduces `p5_posthoc.json`, `p5_posthoc_threshold.json` and
-`p5_posthoc_order_drops.csv` exactly. The `audit_distance` block of `p5_posthoc.json` counts the stable
-ladder cells of every record file present (8,180 of the variational solver), so a record file added
-later changes it. The manifests written next to these files record the environment and the commit, so
-they change.
+`p5_stats` recomputes every interval from the committed records with a seed-cluster bootstrap (B = 20,000,
+generator seed 12345). In the environment above, the statistics, post hoc and verdict lines reproduce the
+committed `p5_stats.json`, `p5_posthoc.json`, `p5_posthoc_threshold.json`, `p5_posthoc_order_drops.csv`,
+`p5_posthoc_repeat.json` and `p5_e35_summary.json` to `p5_e39_summary.json` exactly; other NumPy and BLAS
+versions change the last digits of a few fitted coefficients in `p5_stats.json`. The manifests written next
+to these files record the environment and the commit, so they change.
+
+The `audit_distance` block of `p5_posthoc.json` counts the stable ladder cells of the runs up to the
+residual-mass test (7,199 of the variational solver); it leaves out the raw-output diagonal arms
+(`p5_posthoc.UNREPORTED_ARMS`) and the later sector, joint-subspace and follow-up runs
+(`p5_posthoc.LATER_RUNS`).
+
+`p5_posthoc.additional_main()` and `held_out_main()` solve the FEM of five geometries again (about 25
+minutes on eight threads) and agree with the committed `p5_posthoc_additional_references.json` and
+`p5_posthoc_held_out_references.json` to a relative 1e-9, except for one certification error at the rounding
+floor (9.2e-13). The figure lines redraw the committed PNG files pixel for pixel, except that Matplotlib
+3.11.1 adds a few rows of white margin at the top of `p5m_fig_algebra.png`, which was drawn with 3.11.0.
+
+The registered test of the residual-mass index is judged by a script fixed before its runs:
+
+```bash
+cd docs/paper4-p5/e33
+python paperC_E33_judgment.py judge predictions_chain.csv results.csv --rule chain --exact exact.csv --drift drift.csv   # judge_chain.txt
+python paperC_E33_judgment.py judge predictions_all.csv results.csv --rule all                                          # judge_all.txt
+```
 
 ## The four deflation rules (arms)
 
@@ -107,14 +153,32 @@ Monte Carlo training quadrature (`mc_points=`) are options of `solve_p5_neural`.
 orthogonalizing the stored outputs on the audit grid and subtracting them with the diagonal formula is the
 `diagonal` arm with `storage="orthogonalized"`.
 
+## Reflection sectors and the joint subspace
+
+`sector="minus"` or `"plus"` makes the trained network return N_s(x) = [N(x) ± S N(Rx)]/2 with
+R: z → h − z and S = diag(1, 1, −1). The output lies exactly in one reflection sector and still satisfies the
+hard clamp; "plus" holds the in-plane (membrane) motions and "minus" the out-of-plane bending and torsion.
+`mc_paired=True` draws the Monte Carlo points as mirror pairs, half of them independent, so that the mass and
+energy cross terms between the sectors vanish to rounding. Both options require a structure that is
+symmetric about the mid-thickness plane; the two-layer block is refused.
+
+In the sector frontier each sector has its own sequential solve, and only earlier stages of the same sector
+enter the projection. `p5_stats.e36_next` decides from the audit eigenvalues which sector is solved for one
+more stage, and `p5_stats.e36_merge` returns the merged spectrum. Every stage is a run of its own
+(`run_p5_neural.e36_run(structure, sector, stage)`), which reads the stored networks of the previous run.
+
+`p5_joint.solve_p5_joint` minimizes tr(M⁻¹A), where M and A are the mass and stiffness Gram matrices of the
+six networks on the current points. It draws its points from the same generator seed as the sequential solve,
+and network k starts from the initialization of stage k.
+
 ## Classification and fixed constants
 
 Each cell is classified, in this order, as `invalid_quadrature` (Rayleigh quotient below the first
 reference eigenvalue), `non_converged` (audit-grid tail variation above τ), `lower_mode_basin`,
 `spurious`, or `correct` (matched mode equals the target, MAC ≥ 0.9, relative eigenvalue error ≤ 0.05).
 A cell is *accurate* (`p5_stats.accurate`) when it meets the same three criteria without the convergence
-gate; the lower-bound gate is kept. These rules and the constants below were fixed in code before the data
-they judge were produced.
+gate; the lower-bound gate is kept. These rules and the constants below were fixed in code before the
+registered runs they judge; the order check was also applied, post hoc, to the runs made before it.
 
 | Constant | Value | Where |
 |---|---|---|
@@ -129,6 +193,8 @@ they judge were produced.
 | ladder resolved | tail spread ≤ 1e-3 | `LADDER_RESOLVED` |
 | selection | per seed, the candidate of lowest audit eigenvalue among those with tail spread ≤ 1e-3 | `p5_stats.E27_RULE` |
 | order check | stage j (1–6) is flagged when a later stage, up to the look-ahead stage 7, has tail spread ≤ 1e-3 and an audit eigenvalue below (1 − 0.05) times that of stage j | `p5_stats.E30_ORDER_RULE` |
+| sector frontier | per seed, the sector whose latest stage has the lower audit eigenvalue is solved for one more stage until seven candidates are available; the six of lowest audit eigenvalue are the spectrum | `p5_stats.E36_RULE` |
+| rank scoring | output i of the merged, joint or sorted spectrum is accurate when it is not `invalid_quadrature`, its MAC with reference mode i is ≥ 0.9 and its relative eigenvalue error is ≤ 0.05; a seed is complete when all six outputs are accurate and ladder-resolved | `p5_stats.e36_position_ok` |
 | staged allocation | round 1: paths `first` and `norm` at stages 1–6, `first` at stage 7; round 2, for seeds with a flag: `first`, `norm`, `ff` and `long` at the earliest flagged stage and the round-1 paths at the stages after it; the check is applied to the final chain, and a flag that remains is reported, not repaired | `run_p5_neural.E30_*`, `p5_stats.e30` |
 
 The paths of the staged allocation are the first-pass setting (`first`), input normalization (`norm`),
@@ -150,6 +216,9 @@ The structures carry their own references, audit grids, training families and τ
 | T-bracket | stem [0, 0.8] × [0, 0.2], crossbar [0.8, 1] × [−0.25, 0.45], h = 0.1 | (26, 12, 12) | 10 | `e25_settings` |
 | held-out block | the clamped–clamped block with h = 0.07 | (30, 15, 12) | 5.0 | `e31_settings("cc07")` |
 | held-out L-bracket | the L-bracket with arm 2 [0.8, 1] × [0.2, 0.6] | (42, 12, 12) | 10 | `e31_settings("lb04")` |
+| new L-bracket, arm 0.45 | the L-bracket with arm 2 [0.8, 1] × [0.2, 0.65] | (36, 12, 12) | 10 | `e36_base("lb045")` |
+| new L-bracket, arm 0.55 | the L-bracket with arm 2 [0.8, 1] × [0.2, 0.75], h = 0.12 | (36, 12, 12) | 10 | `e36_base("lb055h12")` |
+| new L-bracket, arm 0.60 | the L-bracket with arm 2 [0.8, 1] × [0.2, 0.8], h = 0.12 | (36, 12, 12) | 10 | `e36_base("lb060h12")` |
 
 For the L- and T-brackets a quadrature grid (n_L, n_W, n_T) counts points per unit length along each arm,
 across the width and through the thickness; for the two-layer block the third entry counts points per
@@ -180,10 +249,19 @@ intermediate networks of the new stage and `save_hist=` its audit-grid Λ histor
 - `p5_span_per_seed_<tag>.csv`, `p5_span_diagnostics_<tag>.csv`: stored-span Gram diagnostics
 - `manifest_p5_neural_<tag>.json`: environment, settings and provenance of the run
 - `p5_hist_<tag>.npz`: audit-grid Λ every 25 iterations of the stages a run solved (runs with `save_hist`)
+- the records of the runs from `e35_*` on also hold the reflection sector, the reflection parity of the output
+  (`parity`) and its MAC with every reference mode (`mac_ref`)
 - `p5_reference*.{csv,json}`: FEM references; `p5_stats.json`: every reported interval and test
 - `p5_e<nn>_<structure>_selection.json`, `p5_e<nn>_<structure>_r<round>_selection.json` and
   `p5_e<nn>_<structure>_plan.json`: the per-seed selections of the staged runs and the order-check plans
-- `p5_posthoc*.{json,csv}`: the post hoc readings of `p5_posthoc`
+- `p5_e35_summary*.json`, `p5_e36_summary.json` to `p5_e39_summary.json`: the counts and verdicts of the
+  registered tests of these runs
+- `p5_posthoc*.{json,csv}`: the post hoc readings of `p5_posthoc`; `p5_posthoc_repeat.json` compares repeated
+  runs, and `p5_posthoc_held_out_references.json` and `p5_posthoc_additional_references.json` summarize the
+  FEM references, reflection sectors and audit-grid certification of the two held-out geometries and the
+  three new L-brackets
+- `p5_rerun_<tag>_launch1_records.jsonl`: the stage-1 records left by two launches that were interrupted and
+  repeated
 
 Run tags: `v2` (main grid), `e2_*`–`e14*` (follow-up experiments), `e15r`/`e15b` (storage
 convention under Monte Carlo quadrature), `e16sq_*` (square section), `e17_*` (training quadrature:
@@ -217,27 +295,54 @@ Later runs:
 | `e31_b3_cc_hr` | clamped–clamped block, the same budget spent evenly: the held-rate schedule with 49,400 iterations per stage, no check and no selection |
 | `e31r_lb04_s6_<ff,long>` | held-out L-bracket, stage 6 re-solved post hoc on the chain selected in the first round |
 | `e32_tb_orth_mc`, `e32_b283_orth_mc`, `e32_b283_exact_mc` | storage practice on the T-bracket; baseline block with 283 Monte Carlo points under the storage practice and under the exact projection |
+| `e33_thick_orth_mc`, `e33_bi_orth_mc` | storage practice on the thick block and the two-layer block: the registered test of the residual-mass index |
+| `e35_<shape>_s6_<m,p,mq,q>` | stage 6 re-solved from the stored stages 1–5 of the first pass: minus sector, plus sector, minus sector with mirror-paired points, full field with mirror-paired points; `_n5` marks the five-seed pilot of `m` and `p` |
+| `e36_<shape>_<m,p><k>` | sector frontier, stage k of the minus or plus sector, mirror-paired points |
+| `e36_<shape>_ps` | the ordinary sequential solve with seven stages on the three new L-brackets |
+| `e37_<shape>_joint` | joint-subspace solver, ten seeds, on the held-out and the three new L-brackets |
+| `e38_<shape>_<m,p><k>` | sector frontier with twice as many mirror-paired points as independent points of the first pass |
+| `e39_<shape>_m1ext`, `e39_<shape>_m1reinit`, `e39_<shape>_m2prop` | follow-ups of `e38`: the first minus stage for 40,000 iterations, the same stage with new initial networks, and the second minus stage on the networks of `m1ext` |
 
-Supervised fits are in `p5_e1_oracle_fit*.csv` (among them the L-bracket in `_e21f_m{6,8}`, and the
-held-out L-bracket in `_e31p_lb04_m{6,7}` and in `_e31q_lb04_m{6,7}`, refitted with the networks kept), the post
-hoc exploitation analyses in `p5_exploit_*.csv` (among them the membrane, bending and out-of-plane split
-in `p5_exploit_strain_e21.csv` and `p5_exploit_strain_e21g.csv`, stage shapes against FEM modes in
-`*_mode6*.csv` and `*_stage_mac.csv`, Rayleigh-Ritz extraction in `p5_exploit_rr_*`, the Green identity
-of the strong-form operators in `p5_exploit_green_*.csv`, drift and its closed form in
+In these tags `<shape>` is `lb05` (the L-bracket), `lb04` (the held-out L-bracket), `lb045`, `lb055h12` or
+`lb060h12` (the new L-brackets).
+
+Supervised fits are in `p5_e1_oracle_fit*.csv` (among them the L-bracket in `_e21f_m{6,8}`, and the held-out
+L-bracket in `_e31p_lb04_m{6,7}` and in `_e31q_lb04_m{6,7}`, refitted with the networks kept), the post hoc
+exploitation analyses in `p5_exploit_*.csv` (among them the membrane, bending and out-of-plane split in
+`p5_exploit_strain_e21.csv` and `p5_exploit_strain_e21g.csv`, stage shapes against FEM modes in
+`*_mode6*.csv` and `*_stage_mac.csv`, Rayleigh-Ritz extraction in `p5_exploit_rr_*`, the Green identity of
+the strong-form operators in `p5_exploit_green_*.csv`, drift and its closed form in
 `p5_exploit_e32_drift_*.csv`, the quotient that training minimized in `p5_exploit_e32_mechanism.csv` and
-`p5_exploit_e32_decomposition.csv`, and the probe on the chain selected in the first round in
-`p5_exploit_e31q_probe_chain.csv`), and the mode atlases of the L-bracket, the two-layer block and the
-T-bracket in `p5_mode_{shapes,atlas}_<structure>.*`.
-Trained network parameters (about 60 MB per run) and the intermediate networks of the re-solved
-stages are not included. The post hoc analyses of `p5_exploit` and the projection step of the supervised
-fits re-read them, so their outputs are committed here but cannot be regenerated from this repository
-alone; the networks can be retrained from the committed seeds and settings.
+`p5_exploit_e32_decomposition.csv`, the probe on the chain selected in the first round in
+`p5_exploit_e31q_probe_chain.csv`, the residual-mass index and the drift read before its test in
+`p5_exploit_e33_zeta0_*.csv` and `p5_exploit_e33_drift_pre.csv`, and the energy along the arms and the stage
+shapes of the L-bracket figure in `p5_exploit_e1_lbracket_*.csv`), and the mode atlases of the L-bracket,
+the two-layer block and the T-bracket in `p5_mode_{shapes,atlas}_<structure>.*`.
+
+Trained network parameters (up to about 90 MB per run, 7.9 GB in all) and the intermediate networks of the
+re-solved stages are not included. The post hoc analyses of `p5_exploit` and the projection step of the
+supervised fits re-read them, so their outputs are committed here but cannot be regenerated from this
+repository alone; the networks can be retrained from the committed seeds and settings.
 
 Manifests written before the launch-provenance field existed record the repository head at write
 time rather than at launch. Inside the containers used here `git status` is refused (the repository
 is owned by another user), so the `git_dirty` written at the top level of a manifest is not reliable;
 read the `launch` field, which carries the commit and the dirty flag passed in by the runner. FEM
 reference manifests carry `launch` from the L-bracket onward.
+
+## Figures
+
+| File | Content |
+|---|---|
+| `p5m_fig_two_failures.png` | quadrature error and mode skipping on the L-bracket |
+| `p5m_fig_pipeline.png` | training quadrature, deflation and independent evaluation in the solver |
+| `p5m_fig_algebra.png` | deflation on fresh samples and the test of the residual-mass index |
+| `p5m_fig_sectors.png` | stage-6 candidates of the two reflection sectors and the order of the merged candidates |
+| `p5m_fig_order_check.png` | largest decrease of the audit eigenvalue at a later stable stage |
+| `p5m_fig_modes3d_plain.png` | finite-element mode shapes of six structures |
+| `p5_fig_stage6.png` | audit eigenvalue of stage 6 on the L-bracket during training under several schedules |
+
+The other files (`p5_fig_*.png`) are figures of earlier versions.
 
 ## License
 

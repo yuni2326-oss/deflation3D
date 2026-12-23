@@ -1,0 +1,16 @@
+{
+  "git_sha": "a79472f33fadac8b616b5dfd40ff5b261efeea33",
+  "git_branch": "unknown",
+  "git_dirty": true,
+  "timestamp_utc": "2026-12-11T01:15:20.520611+00:00",
+  "python": "3.12.3",
+  "numpy": "2.1.0",
+  "scipy": "1.17.1",
+  "mpmath": "1.3.0",
+  "platform": "Linux 6.17.0-1026-nvidia aarch64",
+  "precision": "fp64 + mpmath dps=50",
+  "driver": "run_p5_joint.e37_verdict",
+  "prespecification": "docs/paper4-p5/2026-12-07-p5-e37-prespecification.md",
+  "accurate": "gate-free at Ritz position r: MAC >= 0.9 with FEM mode r, e_lambda <= 0.05 against lambda_r; stable: ladder tail spread <= 1e-3",
+  "m": 6
+}

@@ -1,0 +1,14 @@
+규칙: all
+structure    B  stage    zeta0  cls  near_tau  accurate  n verdict
+  bilayer 1134      2 5.49e-32 safe     False        20 20     Hit
+  bilayer 1134      3 1.33e-05 none      True        20 20       -
+  bilayer 1134      4  3.6e-05 none     False        20 20       -
+  bilayer 1134      5 0.000163 none     False        10 20       -
+  bilayer 1134      6  0.00079 fail     False         0 20     Hit
+    thick 1134      2 3.98e-32 safe     False        20 20     Hit
+    thick 1134      3 7.56e-07 safe     False        20 20     Hit
+    thick 1134      4 8.14e-06 safe     False        20 20     Hit
+    thick 1134      5 0.000487 fail     False        17 20    Miss
+    thick 1134      6 1.43e-06 safe     False        20 20     Hit
+
+E33-Z(all): 예측한 stage 7개 중 Hit 6개 (fail 1/2, safe 5/5); n<5로 판정하지 않은 예측 0개

@@ -1,0 +1,32 @@
+{
+  "git_sha": "2ae5e8b91761edcbed96ac2d8c223a8f88ca48ac",
+  "git_branch": "unknown",
+  "git_dirty": true,
+  "timestamp_utc": "2026-12-07T19:17:47.644108+00:00",
+  "python": "3.12.3",
+  "numpy": "2.1.0",
+  "scipy": "1.17.1",
+  "mpmath": "1.3.0",
+  "platform": "Linux 6.17.0-1026-nvidia aarch64",
+  "precision": "fp64 + mpmath dps=50",
+  "driver": "p5_stats.e35_verdict",
+  "n_seeds": null,
+  "prespecification": "docs/paper4-p5/2026-12-06-p5-e35-prespecification.md",
+  "accurate": "gate-free: matched mode 6, MAC >= 0.9, e_lambda <= 0.05; stable: ladder tail spread <= 1e-3",
+  "selection": "per seed, the candidate of lowest audit eigenvalue among those whose ladder tail spread is at most 1e-3 (ties broken by candidate order; if none is stable, lowest audit eigenvalue overall); no reference is read",
+  "pilot_go": 3,
+  "rules": [
+    [
+      15,
+      "S1"
+    ],
+    [
+      5,
+      "S2"
+    ],
+    [
+      0,
+      "S3"
+    ]
+  ]
+}

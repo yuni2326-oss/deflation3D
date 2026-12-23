@@ -1,0 +1,2 @@
+problem,arm,condition,mode,n,iters,invalid_quadrature,correct,lower_mode_basin,spurious,non_converged,p_correct,wilson_lo,wilson_hi,p_invalid,tau,seconds,proj_mass_median,proj_mass_min,audit_grid,check_grid,quad_drift_median,quad_drift_max,ladder_spread_median,width,depth
+P5,p5_neural_3d[exact projection],mc,2,10,20000,0,0,0,10,0,0.0,0.0,0.27753279995699603,0.0,10.0,4943.736571109999,0.5542965395321827,0.06245077822435482,36x12x12,48x16x16,2.6260597669329907e-07,4.919005122670812e-05,1.9643574452560808e-09,128,5

@@ -1,0 +1,7 @@
+problem,arm,condition,mode,n,iters,invalid_quadrature,correct,lower_mode_basin,spurious,non_converged,p_correct,wilson_lo,wilson_hi,p_invalid,tau,seconds,proj_mass_median,proj_mass_min,audit_grid,width,depth
+P5,"p5_neural_3d[diagonal projection, orthogonalized storage]",mc,1,20,20000,0,20,0,0,0,1.0,0.8388748418837426,1.0,0.0,20.0,6105.101734607946,1.0,1.0,30x15x6,128,5
+P5,"p5_neural_3d[diagonal projection, orthogonalized storage]",mc,2,20,20000,0,20,0,0,0,1.0,0.8388748418837426,1.0,0.0,20.0,8053.916101632174,0.9999605794888,0.9994893389609636,30x15x6,128,5
+P5,"p5_neural_3d[diagonal projection, orthogonalized storage]",mc,3,20,20000,0,20,0,0,0,1.0,0.8388748418837426,1.0,0.0,20.0,10005.031397455838,0.13730738024911182,0.09862076536348072,30x15x6,128,5
+P5,"p5_neural_3d[diagonal projection, orthogonalized storage]",mc,4,20,20000,0,20,0,0,0,1.0,0.8388748418837426,1.0,0.0,20.0,11946.895082527772,0.4650623487679102,0.2315740735781883,30x15x6,128,5
+P5,"p5_neural_3d[diagonal projection, orthogonalized storage]",mc,5,20,20000,0,10,0,10,0,0.5,0.29929800815870233,0.7007019918412977,0.0,20.0,13891.16133927973,0.2060866692552099,0.0004155218940189145,30x15x6,128,5
+P5,"p5_neural_3d[diagonal projection, orthogonalized storage]",mc,6,20,20000,0,0,2,18,0,0.0,0.0,0.16112515811625733,0.0,20.0,15832.714033743832,0.009812257090903088,0.00016219062125461125,30x15x6,128,5

@@ -1,0 +1,7 @@
+problem,arm,condition,mode,n,iters,invalid_quadrature,correct,lower_mode_basin,spurious,non_converged,p_correct,tau,seconds,audit_grid,ladder_spread_median,width,depth
+P5,p5_joint_3d[trace minimization],mc,1,10,20000,0,0,0,10,0,0.0,10.0,20172.15504491201,36x12x12,4.0939389060053897e-07,128,5
+P5,p5_joint_3d[trace minimization],mc,2,10,20000,0,0,0,10,0,0.0,10.0,0.0,36x12x12,7.908997676087253e-07,128,5
+P5,p5_joint_3d[trace minimization],mc,3,10,20000,0,6,0,4,0,0.6,10.0,0.0,36x12x12,1.3503894545987267e-07,128,5
+P5,p5_joint_3d[trace minimization],mc,4,10,20000,0,6,0,4,0,0.6,10.0,0.0,36x12x12,0.0002059731502882109,128,5
+P5,p5_joint_3d[trace minimization],mc,5,10,20000,0,10,0,0,0,1.0,10.0,0.0,36x12x12,5.045789237643078e-08,128,5
+P5,p5_joint_3d[trace minimization],mc,6,10,20000,0,0,0,10,0,0.0,10.0,0.0,36x12x12,6.793223111024788e-05,128,5

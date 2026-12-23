@@ -1,0 +1,160 @@
+{
+ "device": "cuda",
+ "torch": "2.12.0a0+0291f960b6.nv26.04.48445190",
+ "lb05": {
+  "B0": 1269,
+  "pair2B_base_equals_indepB_points": true,
+  "pair2B_mirror_ok": true,
+  "weights": {
+   "indepB": 2.3640661938534276e-05,
+   "pair2B": 1.1820330969267138e-05,
+   "V": 0.03
+  },
+  "half_points_in_lower_half": true,
+  "minus": {
+   "rq_stage1": [
+    0.7416854214007615,
+    36.70891399362502,
+    0.8642204164789935
+   ],
+   "rel_rq_pair2B_vs_indepB": 5.806840833402169e-16,
+   "rel_grad_pair2B_vs_indepB": 6.399219312096615e-16,
+   "rel_rq_halfB_vs_indepB": 0.0,
+   "rel_grad_halfB_vs_indepB": 4.999390087575481e-17,
+   "rel_rqproj_pair2B_vs_indepB": 2.001132705675281e-16,
+   "rel_gradproj_pair2B_vs_indepB": 6.122819160584106e-15,
+   "rel_rqproj_halfB_vs_indepB": 0.0,
+   "rel_gradproj_halfB_vs_indepB": 8.163758880778808e-16,
+   "cross_family_mass_cos": {
+    "indepB": 0.0005052451449323073,
+    "pair2B": 1.4660681663310365e-18,
+    "halfB": 0.1667924636127447
+   }
+  },
+  "plus": {
+   "rq_stage1": [
+    2.190981238735408,
+    1.2680915681782206,
+    3.720158730568935
+   ],
+   "rel_rq_pair2B_vs_indepB": 2.3874745246805463e-16,
+   "rel_grad_pair2B_vs_indepB": 7.316368270152618e-16,
+   "rel_rq_halfB_vs_indepB": 0.0,
+   "rel_grad_halfB_vs_indepB": 4.572730168845386e-17,
+   "rel_rqproj_pair2B_vs_indepB": 2.0542540746883206e-16,
+   "rel_gradproj_pair2B_vs_indepB": 6.7602204117786825e-16,
+   "rel_rqproj_halfB_vs_indepB": 0.0,
+   "rel_gradproj_halfB_vs_indepB": 4.408839398986098e-17,
+   "cross_family_mass_cos": {
+    "indepB": 0.00015206643601424412,
+    "pair2B": 2.251270622961169e-18,
+    "halfB": 0.06718787573345071
+   }
+  },
+  "end_to_end": {
+   "stage1_rel_params": 8.71706753557415e-11,
+   "stage1_rel_hist": 1.4028722452980033e-16,
+   "stage1_lam_audit": {
+    "pair2B": [
+     0.519457034314838,
+     0.1739103631255879
+    ],
+    "indepB": [
+     0.5194570343148381,
+     0.17391036312558794
+    ]
+   },
+   "stage2_rel_params": 2.6697700505883044e-06,
+   "stage2_rel_hist": 9.01080603664186e-17,
+   "stage2_lam_audit": {
+    "pair2B": [
+     17.338946684695944,
+     35.59554511819596
+    ],
+    "indepB": [
+     17.338946684695944,
+     35.595545118195936
+    ]
+   },
+   "seconds": 7.801843274850398
+  }
+ },
+ "lb055h12": {
+  "B0": 1318,
+  "pair2B_base_equals_indepB_points": true,
+  "pair2B_mirror_ok": true,
+  "weights": {
+   "indepB": 2.8224582701062213e-05,
+   "pair2B": 1.4112291350531106e-05,
+   "V": 0.0372
+  },
+  "half_points_in_lower_half": true,
+  "minus": {
+   "rq_stage1": [
+    0.6777764139467806,
+    30.352877748926932,
+    0.798503737197827
+   ],
+   "rel_rq_pair2B_vs_indepB": 1.1704701307691e-16,
+   "rel_grad_pair2B_vs_indepB": 9.810772313890824e-16,
+   "rel_rq_halfB_vs_indepB": 0.0,
+   "rel_grad_halfB_vs_indepB": 2.5817821878660062e-17,
+   "rel_rqproj_pair2B_vs_indepB": 1.3677862141299199e-17,
+   "rel_gradproj_pair2B_vs_indepB": 4.961515225317474e-15,
+   "rel_rqproj_halfB_vs_indepB": 0.0,
+   "rel_gradproj_halfB_vs_indepB": 4.134596021097895e-16,
+   "cross_family_mass_cos": {
+    "indepB": 0.0010764444184241761,
+    "pair2B": 3.096681937101843e-18,
+    "halfB": 0.18254683359765764
+   }
+  },
+  "plus": {
+   "rq_stage1": [
+    2.1343190250276503,
+    1.1987044660308857,
+    3.507251087498678
+   ],
+   "rel_rq_pair2B_vs_indepB": 0.0,
+   "rel_grad_pair2B_vs_indepB": 1.0599988093232028e-15,
+   "rel_rq_halfB_vs_indepB": 0.0,
+   "rel_grad_halfB_vs_indepB": 3.533329364410676e-17,
+   "rel_rqproj_pair2B_vs_indepB": 0.0,
+   "rel_gradproj_pair2B_vs_indepB": 6.525452600104117e-16,
+   "rel_rqproj_halfB_vs_indepB": 0.0,
+   "rel_gradproj_halfB_vs_indepB": 3.978934512258608e-17,
+   "cross_family_mass_cos": {
+    "indepB": 0.00022709448660300342,
+    "pair2B": 1.472089803263352e-18,
+    "halfB": 0.08211768092321302
+   }
+  },
+  "end_to_end": {
+   "stage1_rel_params": 6.804742533342448e-12,
+   "stage1_rel_hist": 4.9398779587789716e-15,
+   "stage1_lam_audit": {
+    "pair2B": [
+     0.4999844219476231,
+     0.16688437157850716
+    ],
+    "indepB": [
+     0.4999844219476227,
+     0.1668843715785072
+    ]
+   },
+   "stage2_rel_params": 4.5289364802467563e-07,
+   "stage2_rel_hist": 2.0709190088101606e-16,
+   "stage2_lam_audit": {
+    "pair2B": [
+     13.99675708540137,
+     21.069713329632318
+    ],
+    "indepB": [
+     13.996757085401374,
+     21.069713329632325
+    ]
+   },
+   "seconds": 9.5735555710271
+  }
+ }
+}

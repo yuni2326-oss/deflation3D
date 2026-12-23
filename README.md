@@ -27,10 +27,10 @@ five L-brackets, three of them new. A strong-form (residual) solver with the sam
 and scoring is compared with the variational one.
 
 The repository holds the finite-element references, every neural run as one record per (arm or path, mode,
-seed) cell, the per-seed span diagnostics, the selections and plans of the staged allocation, the verdicts of
-the registered tests, the thresholds and predictions of the residual-mass index, the post hoc readings, and
-the modules that compute every interval and test from those records. Trained networks are not included (see
-the end of *Committed artifacts*).
+seed) cell, the per-seed span diagnostics, the selections and plans of the staged allocation, the registry of
+prespecified judgments with their predictions and outcomes, the verdicts of the registered tests, the post
+hoc readings, and the modules that compute every interval and test from those records. Trained networks are
+not included (see the end of *Committed artifacts*).
 
 ## Contents
 
@@ -70,6 +70,7 @@ eigen_benchmark/
                             of a later stage below each stage, and the agreement of repeated runs;
                             also the summaries of the FEM references of four L-brackets and one
                             block, which solve the FEM again
+  drivers/p5_registry.py    reads and counts the registry of prespecified judgments and writes its page
   drivers/p5_exploit.py     post hoc re-evaluation of stored networks: where the training grid misses
                             energy (by block and along the arms), its membrane, bending and
                             out-of-plane parts, stage shapes against FEM modes, Rayleigh-Ritz
@@ -83,8 +84,12 @@ eigen_benchmark/
   tests/                    regression tests
 docs/_generated/data/paper4/  committed artifacts (references, records, manifests, statistics)
 docs/_generated/fig/paper4/   figures rendered from those artifacts
+docs/paper4-p5/registry.md    registry of prespecified judgments: date, commit, quantity, prediction,
+                              result, verdict and outcome
 docs/paper4-p5/e33/           the registered test of the residual-mass index: calibration table,
                               thresholds, predictions, judgment script and its output
+docs/paper4-p5/posthoc/       post hoc analyses of the sector, joint-subspace and follow-up runs:
+                              scripts, outputs and a guide to the reported quantities
 ```
 
 ## Requirements
@@ -136,6 +141,10 @@ cd docs/paper4-p5/e33
 python paperC_E33_judgment.py judge predictions_chain.csv results.csv --rule chain --exact exact.csv --drift drift.csv   # judge_chain.txt
 python paperC_E33_judgment.py judge predictions_all.csv results.csv --rule all                                          # judge_all.txt
 ```
+
+`python -m eigen_benchmark.drivers.p5_registry` rewrites `docs/paper4-p5/registry.md` from `p5_registry.csv`.
+The scripts in `docs/paper4-p5/posthoc` are run from the repository root; seven of them need only the
+committed records and reproduce their committed output exactly, and the guide in that folder lists the others.
 
 ## The four deflation rules (arms)
 
@@ -256,6 +265,7 @@ intermediate networks of the new stage and `save_hist=` its audit-grid Λ histor
   `p5_e<nn>_<structure>_plan.json`: the per-seed selections of the staged runs and the order-check plans
 - `p5_e35_summary*.json`, `p5_e36_summary.json` to `p5_e39_summary.json`: the counts and verdicts of the
   registered tests of these runs
+- `p5_registry.csv`: the registry of prespecified judgments (`docs/paper4-p5/registry.md` is its readable form)
 - `p5_posthoc*.{json,csv}`: the post hoc readings of `p5_posthoc`; `p5_posthoc_repeat.json` compares repeated
   runs, and `p5_posthoc_held_out_references.json` and `p5_posthoc_additional_references.json` summarize the
   FEM references, reflection sectors and audit-grid certification of the two held-out geometries and the
@@ -346,4 +356,4 @@ The other files (`p5_fig_*.png`) are figures of earlier versions.
 
 ## License
 
-To be added by the repository owner.
+MIT License (see `LICENSE`). It covers the code, the data and the figures.

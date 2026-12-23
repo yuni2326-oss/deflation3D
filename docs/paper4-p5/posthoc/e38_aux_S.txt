@@ -1,0 +1,37 @@
+
+# S. 자리 1·3(m1, m2)의 변형에너지 분해 — 막·굽힘·면외·교차, Λ 기여(몫/질량), 감사 격자
+
+## lb04 자리 1: FEM 모드 1 λ* 0.00423695, 감사 격자 Λ 0.00423756; Λ 기여 in_membrane 9.7225e-25(0.0%), in_bending 0.00454(107.1%), out 0.00059116(14.0%), cross -0.00089364(-21.1%)
+- SF-2B: e_λ 중앙 1.53%(최대 6.70%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +1.40%, out -0.10%, cross +0.10%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +0.91, out -0.03, cross +0.08; 틀린 칸 2개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +7.45%, out -0.00%, cross -1.17% | 검산: 넷의 합 대 rq 4.0e-16, rq 대 기록 Λ 0.0e+00
+- SF-B: e_λ 중앙 1.77%(최대 5.39%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +1.67%, out +0.10%, cross -0.30%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +1.15, out +0.05, cross -0.16; 틀린 칸 2개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +5.96%, out +0.65%, cross -1.32% | 검산: 넷의 합 대 rq 4.1e-16, rq 대 기록 Λ 0.0e+00
+- 첫 통과: e_λ 중앙 1.61%(최대 3.19%); 몫별 초과 중앙(/λ*) in_membrane +0.21%, in_bending +1.53%, out -0.06%, cross -0.15%; 초과 가운데 몫의 비 중앙 in_membrane +0.12, in_bending +0.97, out -0.03, cross -0.10 | 검산: 넷의 합 대 rq 4.0e-16, rq 대 기록 Λ 0.0e+00
+
+## lb04 자리 3: FEM 모드 3 λ* 0.0435481, 감사 격자 Λ 0.0435371; Λ 기여 in_membrane 1.9019e-25(0.0%), in_bending 0.035878(82.4%), out 0.0098204(22.6%), cross -0.002161(-5.0%)
+- SF-2B: e_λ 중앙 3.66%(최대 12.65%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +3.09%, out -0.34%, cross +0.56%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +1.00, out -0.16, cross +0.12; 틀린 칸 3개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +9.21%, out -1.22%, cross +0.85% | 검산: 넷의 합 대 rq 1.6e-16, rq 대 기록 Λ 0.0e+00
+- SF-B: e_λ 중앙 4.75%(최대 11.18%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending -1.28%, out +4.66%, cross +0.29%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending -0.31, out +1.23, cross +0.06; 틀린 칸 9개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +0.86%, out +4.44%, cross +0.33% | 검산: 넷의 합 대 rq 3.1e-16, rq 대 기록 Λ 0.0e+00
+- 첫 통과: e_λ 중앙 2.41%(최대 3.11%); 몫별 초과 중앙(/λ*) in_membrane +0.35%, in_bending -0.08%, out +1.83%, cross +0.23%; 초과 가운데 몫의 비 중앙 in_membrane +0.16, in_bending -0.04, out +0.82, cross +0.09 | 검산: 넷의 합 대 rq 4.7e-16, rq 대 기록 Λ 0.0e+00
+- lb04: 245 s
+
+## lb05 자리 1: FEM 모드 1 λ* 0.00348086, 감사 격자 Λ 0.00347974; Λ 기여 in_membrane 9.972e-25(0.0%), in_bending 0.0036557(105.1%), out 0.0005097(14.6%), cross -0.00068565(-19.7%)
+- SF-2B: e_λ 중앙 2.10%(최대 9.05%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +3.27%, out +0.17%, cross -1.24%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +1.41, out +0.08, cross -0.38; 틀린 칸 2개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +8.59%, out +0.04%, cross -1.05% | 검산: 넷의 합 대 rq 3.6e-16, rq 대 기록 Λ 0.0e+00
+- SF-B: e_λ 중앙 1.98%(최대 6.09%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +2.60%, out +0.40%, cross -0.91%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +1.38, out +0.15, cross -0.38; 틀린 칸 2개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +8.28%, out +0.94%, cross -3.20% | 검산: 넷의 합 대 rq 3.6e-16, rq 대 기록 Λ 0.0e+00
+- 첫 통과: e_λ 중앙 2.41%(최대 4.39%); 몫별 초과 중앙(/λ*) in_membrane +0.72%, in_bending +2.05%, out +0.25%, cross -0.67%; 초과 가운데 몫의 비 중앙 in_membrane +0.30, in_bending +0.85, out +0.11, cross -0.27 | 검산: 넷의 합 대 rq 2.4e-16, rq 대 기록 Λ 0.0e+00
+
+## lb05 자리 3: FEM 모드 3 λ* 0.0289449, 감사 격자 Λ 0.0289275; Λ 기여 in_membrane 1.3632e-25(0.0%), in_bending 0.024732(85.5%), out 0.0061744(21.3%), cross -0.0019791(-6.8%)
+- SF-2B: e_λ 중앙 3.58%(최대 8.91%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +1.63%, out +1.87%, cross +0.50%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +0.37, out +0.54, cross +0.13; 틀린 칸 7개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +4.03%, out +1.63%, cross +0.63% | 검산: 넷의 합 대 rq 2.3e-16, rq 대 기록 Λ 0.0e+00
+- SF-B: e_λ 중앙 4.48%(최대 9.27%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +3.78%, out -0.25%, cross +0.36%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +1.01, out -0.07, cross +0.09; 틀린 칸 9개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +6.34%, out -0.01%, cross +0.40% | 검산: 넷의 합 대 rq 3.4e-16, rq 대 기록 Λ 0.0e+00
+- 첫 통과: e_λ 중앙 2.16%(최대 3.81%); 몫별 초과 중앙(/λ*) in_membrane +0.28%, in_bending +0.80%, out +1.24%, cross +0.12%; 초과 가운데 몫의 비 중앙 in_membrane +0.12, in_bending +0.30, out +0.56, cross +0.06 | 검산: 넷의 합 대 rq 2.3e-16, rq 대 기록 Λ 0.0e+00
+- lb05: 289 s
+
+## lb055h12 자리 1: FEM 모드 1 λ* 0.00442523, 감사 격자 Λ 0.004424; Λ 기여 in_membrane 3.1315e-24(0.0%), in_bending 0.004493(101.6%), out 0.00073623(16.6%), cross -0.00080522(-18.2%)
+- SF-2B: e_λ 중앙 1.58%(최대 5.75%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +1.26%, out -0.22%, cross +0.45%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +0.89, out -0.09, cross +0.33; 틀린 칸 1개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +8.53%, out +0.34%, cross -3.10% | 검산: 넷의 합 대 rq 3.8e-16, rq 대 기록 Λ 0.0e+00
+- SF-B: e_λ 중앙 1.76%(최대 6.60%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +2.52%, out +0.42%, cross -1.02%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +1.35, out +0.24, cross -0.44; 틀린 칸 2개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +8.89%, out -0.22%, cross -2.41% | 검산: 넷의 합 대 rq 1.9e-16, rq 대 기록 Λ 0.0e+00
+- PS: e_λ 중앙 2.26%(최대 3.60%); 몫별 초과 중앙(/λ*) in_membrane +0.32%, in_bending +2.05%, out +0.23%, cross -0.30%; 초과 가운데 몫의 비 중앙 in_membrane +0.14, in_bending +0.90, out +0.10, cross -0.13 | 검산: 넷의 합 대 rq 1.9e-16, rq 대 기록 Λ 0.0e+00
+
+## lb055h12 자리 3: FEM 모드 3 λ* 0.0324133, 감사 격자 Λ 0.0323984; Λ 기여 in_membrane 1.0557e-25(0.0%), in_bending 0.027043(83.5%), out 0.0079184(24.4%), cross -0.0025629(-7.9%)
+- SF-2B: e_λ 중앙 2.58%(최대 3.93%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +1.54%, out +1.12%, cross +0.38%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +0.54, out +0.39, cross +0.15 | 검산: 넷의 합 대 rq 2.1e-16, rq 대 기록 Λ 0.0e+00
+- SF-B: e_λ 중앙 3.65%(최대 5.31%); 몫별 초과 중앙(/λ*) in_membrane -0.00%, in_bending +0.12%, out +3.31%, cross +0.60%; 초과 가운데 몫의 비 중앙 in_membrane -0.00, in_bending +0.03, out +0.88, cross +0.18; 틀린 칸 2개의 몫별 초과 중앙 in_membrane -0.00%, in_bending +0.54%, out +4.03%, cross +0.69% | 검산: 넷의 합 대 rq 2.1e-16, rq 대 기록 Λ 0.0e+00
+- PS: e_λ 중앙 1.80%(최대 3.56%); 몫별 초과 중앙(/λ*) in_membrane +0.26%, in_bending +1.53%, out +0.25%, cross -0.11%; 초과 가운데 몫의 비 중앙 in_membrane +0.15, in_bending +0.83, out +0.14, cross -0.06 | 검산: 넷의 합 대 rq 2.1e-16, rq 대 기록 Λ 0.0e+00
+- lb055h12: 304 s
+
+저장 e38_aux_S.json
